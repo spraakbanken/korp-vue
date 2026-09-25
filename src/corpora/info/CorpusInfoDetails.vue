@@ -33,15 +33,15 @@ const sizeInfo = corpus?.value ? getSizeInfo(corpus.value) : []
           <td class="ps-2 text-end">{{ $n(item.sentences) }}</td>
         </tr>
       </template>
-      <tr v-if="corpus.info.FirstDate && corpus.info.LastDate">
+      <tr v-if="corpus.info.first_date && corpus.info.last_date">
         <th>{{ $t("corpus.info.timespan") }}</th>
         <td class="ps-2 text-end">
-          {{ $d(new Date(corpus.info.FirstDate)) }}–{{ $d(new Date(corpus.info.LastDate)) }}
+          {{ $d(new Date(corpus.info.first_date)) }}–{{ $d(new Date(corpus.info.last_date)) }}
         </td>
       </tr>
-      <tr v-if="corpus.info.Updated">
+      <tr v-if="corpus.info.updated">
         <th>{{ $t("corpus.info.updated") }}</th>
-        <td class="ps-2 text-end">{{ $d(new Date(corpus.info.Updated)) }}</td>
+        <td class="ps-2 text-end">{{ $d(new Date(corpus.info.updated)) }}</td>
       </tr>
     </tbody>
   </table>
