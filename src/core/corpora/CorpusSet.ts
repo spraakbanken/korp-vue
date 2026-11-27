@@ -16,7 +16,6 @@ import { compareLabels, locObj } from "@/core/i18n"
 import type { Attribute } from "@/core/config/corpusConfigRaw.types"
 import type { Corpus } from "@/core/config/corpusConfig.types"
 import { objectIntersection, objectUnion } from "@/core/util"
-import { timeseriesToTuples } from "../backend/timedata"
 
 export type AttributeOption = Attribute & {
   group: "word" | "pos" | "struct"
@@ -251,17 +250,6 @@ export class CorpusSet {
     }
   }
 
-  /** First and last year with data */
-  getYearRange(): [number, number] | undefined {
-    // Find years represented in each corpus
-    const years = this.corpora.flatMap((corpus) =>
-      timeseriesToTuples(corpus.time).map(([year]) => year),
-    )
-    // Get first and last year
-    if (!years.length) return undefined
-    return [Math.min(...years), Math.max(...years)]
-  }
-
   getTimeRange(): [Date, Date] | undefined {
     // All non-empty first and last dates, unsorted
     const dateStrings = compact(
@@ -271,13 +259,6 @@ export class CorpusSet {
     // Sort and get first and last dates as Date objects
     const dates = dateStrings.sort()
     return [new Date(dates[0]), new Date(dates[dates.length - 1])]
-  }
-
-  /** Percentage of data that is undated. */
-  getUndatedRatio(): number {
-    const non_time = sum(this.map((corpus) => corpus.non_time || 0))
-    const totalsize = sum(this.map((corpus) => Number(corpus.info.size) || 0))
-    return non_time / totalsize
   }
 
   getWordAttributeGroups(setOperator: SetOperator, lang?: string): AttributeOption[] {

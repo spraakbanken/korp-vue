@@ -88,7 +88,7 @@ function selectNone() {
       <div class="mb-3 hstack gap-2 justify-content-between">
         <SelectionSummary :total-corpora="root.numberOfChildren" :total-tokens="root.tokens" />
 
-        <CorpusTimeGraph v-if="timeData?.byYear?.length" :data="timeData" />
+        <CorpusTimeGraph v-if="timeData && Object.keys(timeData.dated).length" :timeData />
 
         <div class="btn-group-vertical">
           <button type="button" class="btn btn-sm btn-secondary text-start" @click="selectAll()">
