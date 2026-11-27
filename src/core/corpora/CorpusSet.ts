@@ -263,12 +263,14 @@ export class CorpusSet {
   }
 
   getTimeRange(): [Date, Date] | undefined {
+    // All non-empty first and last dates, unsorted
     const dateStrings = compact(
       this.corpora.flatMap((corpus) => [corpus.info.first_date, corpus.info.last_date]),
     )
     if (!dateStrings.length) return undefined
-    const dates = dateStrings.sort().map((d) => new Date(d))
-    return [dates[0], dates[dates.length - 1]]
+    // Sort and get first and last dates as Date objects
+    const dates = dateStrings.sort()
+    return [new Date(dates[0]), new Date(dates[dates.length - 1])]
   }
 
   /** Percentage of data that is undated. */
