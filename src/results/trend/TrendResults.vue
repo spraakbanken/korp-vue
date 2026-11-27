@@ -8,9 +8,10 @@ import {
 } from "@/core/trend/util"
 import { computed, onMounted, ref, watch } from "vue"
 import TrendGraph from "./TrendGraph.vue"
-import { cloneDeep, compact } from "lodash-es"
-import type { FrequenciesTimeResponse } from "@/core/backend/korp-api.js"
+import { cloneDeep, compact, sum } from "lodash-es"
+import type { FrequenciesTimeResponse } from "@/core/backend/korp-api"
 import { ExampleTask } from "@/core/task/ExampleTask"
+import { timeData } from "@/core/backend/timedata"
 import { useDynamicTabs } from "@/results/useDynamicTabs"
 import { useI18n } from "vue-i18n"
 import { useMatomo } from "vue3-matomo"
@@ -38,7 +39,10 @@ const matomo = useMatomo()
 const range = ref<Range>()
 const response = ref<FrequenciesTimeResponse>()
 const series = ref<Series[]>([])
-const undatedRatio = props.task.corpusSet.getUndatedRatio()
+const undated = sum(
+  props.task.corpusSet.map((corpus) => timeData?.corpora[corpus.id]?.undated || 0),
+)
+const undatedRatio = undated / props.task.corpusSet.getTokenCount()
 const view = ref<"line" | "bar" | "table">("line")
 
 onMounted(() => {
