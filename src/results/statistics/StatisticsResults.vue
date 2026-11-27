@@ -70,7 +70,7 @@ const rowCount = computed(() => data.value && data.value.rows.length - 1)
 onMounted(() => matomo.value?.trackEvent("Statistics", "Activate"))
 
 /** Whether searched material is dated */
-const isDated = computed(() => !!activeSearch.value?.corpora.getYearRange())
+const isDated = computed(() => !!activeSearch.value?.corpora.getTimeRange())
 
 const stringifiers = computed(() => {
   if (!activeSearch.value) return {}

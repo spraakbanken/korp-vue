@@ -1,10 +1,5 @@
 <script lang="ts" setup>
-import {
-  getSeries,
-  getSeriesSelected,
-  type TimeData,
-  type YearSeries,
-} from "@/core/backend/timedata"
+import { combineCorpusTimeData, type GlobalTimeData } from "@/core/backend/timedata"
 import {
   BarElement,
   CategoryScale,
@@ -17,49 +12,48 @@ import {
   type ChartOptions,
 } from "chart.js"
 import { range } from "lodash-es"
-import { computed, ref } from "vue"
+import { computed } from "vue"
 import { Bar } from "vue-chartjs"
 import { useI18n } from "vue-i18n"
 import { useReactiveCorpusSelection } from "./useReactiveCorpusSelection"
 import { useTheme } from "@/components/useTheme"
-import { watchImmediate } from "@vueuse/core"
 
 type Data = Record<number, number | undefined>
 
 const props = defineProps<{
-  data: TimeData
+  timeData: GlobalTimeData
 }>()
 
 const { t, locale } = useI18n()
 const corpusSelection = useReactiveCorpusSelection()
 const theme = useTheme()
 
-const selectedSeries = ref<YearSeries>({})
-
 Chart.register(LinearScale, TimeScale, BarElement, CategoryScale, Tooltip)
 
-const min = props.data.byYear[0][0]
-const max = props.data.byYear[props.data.byYear.length - 1][0]
+const years = Object.keys(props.timeData.dated).map((k) => parseInt(k))
+const min = Math.min(...years)
+const max = Math.max(...years)
 
 // If there is undated data, add another bar slightly above the max of dated data
 const undatedFakeYear = max + Math.max(2, Math.ceil((max - min) / 60))
 
-// Recalculate selection series whenever corpus selection is changed
-watchImmediate(corpusSelection, () => (selectedSeries.value = getSeriesSelected()))
-
-function getSelectedUndatedSeries() {
-  return corpusSelection.corpora.reduce((sum, corpus) => sum + (corpus["non_time"] || 0), 0)
-}
+/** Combined time data for the selected corpora */
+const selected = computed(() =>
+  combineCorpusTimeData(
+    corpusSelection.map((c) => c.id),
+    props.timeData,
+  ),
+)
 
 const datasetsDated = computed<ChartDataset<"bar", Data>[]>(() => [
   {
     label: t("corpus.selection.graph.selected"),
-    data: selectedSeries.value,
+    data: selected.value.dated,
     backgroundColor: theme.primary,
   },
   {
     label: t("corpus.selection.graph.available"),
-    data: getSeries(),
+    data: props.timeData.dated,
     backgroundColor: theme.secondaryBg,
   },
 ])
@@ -67,12 +61,12 @@ const datasetsDated = computed<ChartDataset<"bar", Data>[]>(() => [
 const datasetsUndated = computed<ChartDataset<"bar", Data>[]>(() => [
   {
     label: t("corpus.selection.graph.selected"),
-    data: { [undatedFakeYear]: getSelectedUndatedSeries() },
+    data: selected.value.undated ? { [undatedFakeYear]: selected.value.undated } : {},
     backgroundColor: theme.danger,
   },
   {
     label: t("corpus.selection.graph.available"),
-    data: { [undatedFakeYear]: props.data.undated },
+    data: { [undatedFakeYear]: props.timeData.undated },
     backgroundColor: theme.secondaryBg,
   },
 ])
@@ -80,7 +74,7 @@ const datasetsUndated = computed<ChartDataset<"bar", Data>[]>(() => [
 // Labels need to be strings to match with the `{[year]: count}` format of the datasets.
 // `max + 1` because `range` excludes end value.
 const data = computed<ChartData<"bar", Data>>(() =>
-  props.data.undated
+  props.timeData.undated
     ? {
         labels: range(min, undatedFakeYear + 1).map(String),
         datasets: [...datasetsDated.value, ...datasetsUndated.value],
