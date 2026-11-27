@@ -51,7 +51,7 @@ export class FrequenciesTimeEndpoint extends EndpointBase<
     const formatDate = (d: Date) => d.toISOString().slice(0, 19).replace("T", " ")
 
     return {
-      corpora: corpusSet.getIds(),
+      corpora: corpusSet.getIds(true),
       cqp: [expandCqp(cqp)],
       default_within: defaultWithin,
       date_from: formatDate(dateStartOf(from, level)),
