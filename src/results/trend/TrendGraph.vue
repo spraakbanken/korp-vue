@@ -52,7 +52,7 @@ watchEffect(() => (trendChart.selectColor = theme.primaryBgSubtle))
 // Update text color when theme changes
 watchEffect(() => (Chart.defaults.color = theme.bodyColor))
 
-Chart.register(LinearScale, TimeScale, PointElement, LineElement)
+Chart.register(LinearScale, TimeScale, PointElement, LineElement, Tooltip)
 
 const formatTooltipTitle = (time: Date) => formatDateOnLevel(time, props.level)
 
