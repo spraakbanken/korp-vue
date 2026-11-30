@@ -13,6 +13,7 @@ Versioning follows a `MAJOR`.`MINOR`.`PATCH` pattern, where:
 ### Added
 
 - List the relations for which Word Picture is available [#89](https://github.com/spraakbanken/korp-vue/issues/89)
+- Configurable corpus details content [#128](https://github.com/spraakbanken/korp-vue/issues/128)
 - Improved accessibility
 
 ### Fixed

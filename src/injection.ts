@@ -9,6 +9,7 @@ import type { Formatter } from "./results/formatter"
 import type { Reader } from "./results/text/text"
 import type { StatisticsPostprocessor } from "./core/statistics/statistics.types"
 import type { Config } from "@/core/config"
+import type { Corpus } from "./core/config/corpusConfig.types"
 
 /** Load a component which can be overridden by instance config. */
 export const injectComponent = (name: keyof typeof components) =>
@@ -17,6 +18,7 @@ export const injectComponent = (name: keyof typeof components) =>
 const components = {
   BrandPrimary: () => import("@/page/header/BrandPrimary.vue"),
   BrandSecondary: () => import("@/page/header/BrandSecondary.vue"),
+  CorpusInfo: () => import("@/corpora/info/CorpusInfo.vue"),
   FooterContent: () => import("@/page/FooterContent.vue"),
   HelpMenu: () => import("@/page/header/HelpMenu.vue"),
 }
@@ -29,6 +31,7 @@ export const componentInjectionKeys = mapValues(
 
 export const injectionKeys = {
   auth: Symbol() as InjectionKey<AuthModule>,
+  corpus: Symbol() as InjectionKey<Corpus>,
   hook: {
     /** Runs awaited in the end of the app initialization procedure */
     afterInit: Symbol() as InjectionKey<(vars: { settings: Config }) => Promise<void>>,
