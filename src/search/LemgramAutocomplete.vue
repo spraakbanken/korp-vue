@@ -49,11 +49,10 @@ watch(input, () => {
       : { type: "lemgram", value: input.value.lemgram }
 })
 
-// Debounce to reduce network load and visual disruption, memoize to reuse previous results
-const loadSuggestions = debounceAsync(
-  memoize(async (input: string) => {
+/** Load suggestions and cache results */
+const loadMemoized = memoize(
+  async (input: string) => {
     if (!input.trim()) return []
-
     // Fetch lemgrams and counts
     const morphologies = props.morphologies || []
     const data = await getLemgrams(input, morphologies, corpusSelection.getIds(), props.count)
@@ -61,9 +60,13 @@ const loadSuggestions = debounceAsync(
     const top = data.sort((a, b) => b.count - a.count).slice(0, 100)
     // Shape options
     return top.map((item) => ({ key: item.lemgram, value: item }))
-  }),
-  500,
+  },
+  // Include corpus selection in cache key
+  (input) => `${corpusSelection.getIds()},${input}`,
 )
+
+/** Load cached suggestions, debounced to reduce network load and visual disruption */
+const loadSuggestions = debounceAsync(loadMemoized, 500)
 </script>
 
 <template>

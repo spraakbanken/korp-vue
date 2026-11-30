@@ -18,6 +18,7 @@ Versioning follows a `MAJOR`.`MINOR`.`PATCH` pattern, where:
 ### Fixed
 
 - Clean link to default mode (not `?mode=default`)
+- Simple search lemgram autocomplete ignores corpus selection change [#129](https://github.com/spraakbanken/korp-vue/issues/129)
 - Trend graph tooltip not showing [#131](https://github.com/spraakbanken/korp-vue/issues/131)
 
 ## 10.1.0 (2026-11-10)
