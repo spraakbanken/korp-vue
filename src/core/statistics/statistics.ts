@@ -90,14 +90,14 @@ export function createStatisticsCsv(
   totalStr: string,
 ): (string | number)[][] {
   /** Which value to pick from each `[abs, rel]` cell */
-  const freqKey = relative ? "absolute" : "relative"
+  const freqKey = relative ? "relative" : "absolute"
   const header = [...attrs, totalStr, ...Object.values(corpusTitles)]
 
   const output = data.map((row) => {
     // One cell per attribute
     const attrValues = attrs.map((attr) => (isTotalRow(row) ? "Σ" : row.value[attr].join(" ")))
     const corpusIds = Object.keys(corpusTitles)
-    const frequencies = corpusIds.map((id) => row.corpora[id][freqKey])
+    const frequencies = corpusIds.map((id) => row.corpora[id]?.[freqKey] || 0)
     return [...attrValues, row.combined[freqKey], ...frequencies]
   })
 
