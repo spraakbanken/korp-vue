@@ -2,27 +2,21 @@
 import ModalDialog, { type ConfirmDialog } from "@/components/ModalDialog.vue"
 import { corpusListing } from "@/core/corpora/corpusListing"
 import { getRowCqp } from "@/core/statistics/statistics"
-import {
-  isTotalRow,
-  type Row,
-  type SearchParams,
-  type SingleRow,
-} from "@/core/statistics/statistics.types"
+import { isTotalRow, type Row, type StatisticsResult } from "@/core/statistics/statistics.types"
 import type { StatisticsGrid } from "@/core/statistics/statisticsGrid"
 import { useAppStore } from "@/store/useAppStore"
 import { useElementVisibility, useWindowSize, watchImmediate } from "@vueuse/core"
 import { throttle } from "lodash-es"
 import { storeToRefs } from "pinia"
-import { onMounted, reactive, shallowRef, useTemplateRef, watch } from "vue"
+import { computed, onMounted, reactive, shallowRef, useTemplateRef, watch } from "vue"
 import { useI18n } from "vue-i18n"
 import CorpusDistributionChart from "./CorpusDistributionChart.vue"
-import { useStringifiers } from "@/attributes/useStringifiers.ts"
-import { fromKeys } from "@/core/util.ts"
+import type { ListStringifier, Stringifier } from "@/core/corpora/attributes.types.ts"
 
 const props = defineProps<{
   attributes: string[]
-  params: SearchParams
-  rows: Row[]
+  result: StatisticsResult
+  stringifiers: Record<string, { token: Stringifier; list?: ListStringifier }>
 }>()
 
 const rowsSelected = defineModel<Row[]>({ required: true })
@@ -32,7 +26,6 @@ const emit = defineEmits<{
 }>()
 
 const store = useAppStore()
-const { getCqpStringifier } = useStringifiers()
 const { t } = useI18n()
 
 let grid: StatisticsGrid | undefined
@@ -42,10 +35,13 @@ const { lang, statsRelative } = storeToRefs(store)
 let distributionDialog: ConfirmDialog | undefined
 const distributionRow = shallowRef<Row>()
 
+/** Get searched corpora from the totals row */
+const corpora = computed(() => Object.keys(props.result.rows[0].corpora))
+
 // Wait for the grid element ref to be set
 onMounted(() => {
   // (Re)create grid whenever data comes in
-  watchImmediate(() => props.rows, renderGrid)
+  watchImmediate(() => props.result.rows, renderGrid)
 })
 
 // Update grid size when window is resized, unless not currently visible
@@ -59,15 +55,16 @@ watch(
 async function renderGrid() {
   if (!gridEl.value) throw new Error("Grid element missing")
 
-  const corpusIds = corpusListing.pick(props.params.corpora).stringify(true).split(",")
+  const corpusIds = corpusListing.pick(corpora.value).getIds(true)
 
   const statisticsGridModule = await import("@/core/statistics/statisticsGrid")
   const { StatisticsGrid } = statisticsGridModule
   grid = new StatisticsGrid(
     gridEl.value,
-    props.rows,
+    props.result.rows,
     corpusIds,
     props.attributes,
+    props.stringifiers,
     t("result.statistics.total"),
     () => store.lang,
     () => store.statsRelative,
@@ -85,29 +82,15 @@ watch([lang, statsRelative], () => grid?.refreshColumns())
 
 /** Open a subsearch tab when clicking a frequency value */
 function onValueClick(row: Row, corpusId?: string) {
-  // Unless corpus is given, find which corpora had any hits (uppercase ids)
-  const corpusIdsWithHits = corpusId
-    ? [corpusId]
-    : Object.keys(row.count).filter((id) => row.count[id]![0] > 0)
-  const corpusIds = props.params.originalCorpora
-    .split(",")
-    .filter((linkId) => corpusIdsWithHits.includes(linkId.split("|").shift()!))
+  const corpusIdsWithHits = corpusId ? [corpusId] : Object.keys(row.corpora)
+  const corpusIds = props.result.originalCorpora.filter((linkId) =>
+    corpusIdsWithHits.includes(linkId.split("|").shift()!),
+  )
 
   // Add a subquery CQP matching a value row
-  const cqp = !isTotalRow(row) ? buildExampleCqp(row) : undefined
+  const cqp = !isTotalRow(row) ? getRowCqp(row, props.result.ignoreCase) : undefined
 
   emit("clickValue", { corpusIds, cqp })
-}
-
-/** Create sub query for a given value row */
-function buildExampleCqp(row: SingleRow) {
-  const corpora = corpusListing.pick(props.params.corpora)
-  const attrs = corpora.getReduceAttrs()
-  const cqpStringifiers = fromKeys(
-    props.attributes,
-    (attr) => attrs[attr] && getCqpStringifier(attrs[attr]),
-  )
-  return getRowCqp(row, props.params.ignoreCase, cqpStringifiers)
 }
 
 function onDistributionClick(row: Row): void {
@@ -121,7 +104,7 @@ function onDistributionClick(row: Row): void {
     <div ref="gridEl" style="height: 90svh" />
     <ModalDialog
       :title="t('result.statistics.distributions.title')"
-      :size="params.corpora.length > 10 ? 'lg' : 'md'"
+      :size="corpora.length > 10 ? 'lg' : 'md'"
       @setup="distributionDialog = $event"
     >
       <CorpusDistributionChart v-if="distributionRow" :row="distributionRow" />

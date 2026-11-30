@@ -1,12 +1,19 @@
 <script setup lang="ts">
-import { KwicProxy } from "@/core/backend/proxy/KwicProxy"
 import { useAppStore } from "@/store/useAppStore"
 import { syncRef, watchImmediate } from "@vueuse/core"
 import { storeToRefs } from "pinia"
 import { computed, ref, watch } from "vue"
 import settings from "@/core/config"
-import { debounce } from "lodash-es"
-import type { QueryParamSort } from "@/core/backend/types/query"
+import { clone, debounce } from "lodash-es"
+import type { Store } from "@/core/model/store"
+import {
+  ConcordanceEndpoint,
+  type ConcordanceParams,
+} from "@/core/backend/endpoints/ConcordanceEndpoint"
+import type { ConcordanceRequest } from "@/core/backend/korp-api"
+import type { DataHandler, ProgressHandler } from "@/core/backend/client.types"
+import { corpusSelection } from "@/core/corpora/corpusListing"
+import { expandCqp } from "@/core/cqp/cqp"
 import KwicResultsContent from "./KwicResultsContent.vue"
 import HelpBadge from "@/components/HelpBadge.vue"
 import OptionsBar from "@/components/OptionsBar.vue"
@@ -25,7 +32,7 @@ const store = useAppStore()
 const { activeSearch } = storeToRefs(useSearchStore())
 const matomo = useMatomo()
 
-const sortOptions: QueryParamSort[] = ["", "keyword", "left", "right", "random"]
+const sortOptions: ConcordanceRequest["sort"][] = ["", "keyword", "left", "right", "random"]
 
 const { page } = storeToRefs(store)
 /** Model for the "Show context" option */
@@ -35,9 +42,9 @@ const incremental = ref(false)
 const isReading = ref(store.reading_mode || !store.in_order)
 const hpp = ref(store.hpp)
 const pageLocal = ref(1)
-const sort = ref<QueryParamSort>(store.sort)
+const sort = ref<Store["sort"]>(store.sort)
 
-const proxy = new KwicProxy()
+const endpoint = new ConcordanceEndpoint()
 
 // Store uses 0-based page index, UI uses 1-based page index
 syncRef(page, pageLocal, { transform: { ltr: (v) => v + 1, rtl: (v) => v - 1 } })
@@ -45,38 +52,53 @@ syncRef(page, pageLocal, { transform: { ltr: (v) => v + 1, rtl: (v) => v - 1 } }
 async function load(updating = false) {
   // Empty search is possible when doing comparison first
   if (!activeSearch.value) return
-  // Only new searches report progress
-  incremental.value = !updating
+  // Only new searches on multiple corpora report progress
+  incremental.value = !updating && corpusSelection.corpora.length > 1
 
   // Set up progress handler
   let hasFirstPage = false
   // Remember if the current running request will be shown in reading mode
   const isReadingNew = context.value || !store.in_order
-  proxy.setProgressHandler((report) => {
-    // Since `data` is a shallowRef, make sure to replace the object.
-    data.value = { distribution: [], hits: 0, kwic: [], ...data.value }
-    // Show first KWIC page when available
-    if (!hasFirstPage && "kwic" in report.data && report.data.kwic) {
-      data.value.kwic = report.data.kwic
-      hasFirstPage = true
-      isReading.value = isReadingNew
-    }
-    if (report.hits !== null) data.value.hits = report.hits
-    progress.value = report.percent
-  })
 
-  return proxy.makeRequest(activeSearch.value.cqp, store.hpp, {
+  const params: ConcordanceParams = {
+    corpora: corpusSelection.getIds(),
+    cqp: [expandCqp(activeSearch.value.cqp)],
+    display: store.reading_mode ? "context" : "kwic",
+    limit: store.hpp,
     reuseCounts: updating,
-    isReading: store.reading_mode,
     defaultWithin: store.within,
     page: store.page,
     freeOrder: !store.in_order,
     randomSeed: store.random_seed,
     sort: store.sort,
-  })
+  }
+
+  const onData: DataHandler<"/concordance"> = (partial) => {
+    // Since `data` is a shallowRef, make sure to replace the object.
+    data.value = clone(data.value) || { distribution: [], hits: 0, kwic: [] }
+    // Show first KWIC page when available
+    if (!hasFirstPage && "kwic" in partial && partial.kwic) {
+      data.value.kwic = partial.kwic
+      hasFirstPage = true
+      isReading.value = isReadingNew
+    }
+  }
+
+  const onProgress: ProgressHandler = (percent, hits) => {
+    // Since `data` is a shallowRef, make sure to replace the object.
+    data.value = clone(data.value) || { distribution: [], hits: 0, kwic: [] }
+    if (hits != undefined) data.value.hits = hits
+    progress.value = percent
+  }
+
+  const result = await endpoint.stream(params, onProgress, onData)
+
+  isReading.value = isReadingNew
+
+  return result
 }
 
-const { data, loadResult } = useResult(progress, load, proxy)
+const { data, loadResult, state } = useResult(progress, load, endpoint)
 
 const distribution = computed(() => data.value?.distribution)
 const hitsCount = computed(() => data.value?.hits || 0)
@@ -114,7 +136,9 @@ const onOptionsChange = debounce(() => {
 
 watch(pageLocal, () => {
   matomo.value?.trackEvent("KWIC", "Change page")
-  loadResult(true)
+  // Updating only makes sense if the search has finished
+  const updating = state.value != "loading"
+  loadResult(updating)
 })
 
 watch(context, () =>
@@ -167,7 +191,7 @@ watch(sort, () => matomo.value?.trackEvent("KWIC", "Change sort", sort.value || 
       </label>
 
       <template #end>
-        <KwicExportButton :kwic :proxy :totalHits="hitsCount" />
+        <KwicExportButton :kwic :endpoint :totalHits="hitsCount" />
       </template>
     </OptionsBar>
 

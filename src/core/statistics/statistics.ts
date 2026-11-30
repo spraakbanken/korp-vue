@@ -1,110 +1,52 @@
-import { compact } from "lodash-es"
-import type { CountsMerged } from "../backend/types/count"
 import {
   isPhraseLevelDisjunctionRow,
-  isStandardSingleRow,
   isTotalRow,
-  type Dataset,
-  type SearchParams,
+  type Row,
   type SingleRow,
-  type StatisticsPostprocessor,
-  type StatisticsProcessed,
-  type StatisticsWorkerMessage,
 } from "./statistics.types"
 import { corpusSelection } from "../corpora/corpusListing"
-import { regescape, splitSuffix } from "../util"
+import { regescape } from "../util"
 import settings, { prefixAttr } from "../config"
-import type { CqpStringifier, ListStringifier, Stringifier } from "@/attributes/attributes.types"
-import { joinWords } from "../corpora/attribute"
 
-export function processStatisticsResult(
-  originalCorpora: string,
-  data: CountsMerged,
-  reduceVals: string[],
-  ignoreCase: string[],
-  prevNonExpandedCQP: string,
-  stringifiers: Record<string, { token: Stringifier; list?: ListStringifier }>,
-  postprocess?: StatisticsPostprocessor,
-): Promise<StatisticsProcessed> {
-  const corpora = Object.keys(data.corpora)
+export function getRowCqp(row: SingleRow, ignoreCase: string[]): string {
+  const values = valuesByToken(row.value)
 
-  const params: SearchParams = {
-    reduceVals,
-    ignoreCase,
-    originalCorpora,
-    corpora,
-    prevNonExpandedCQP,
-  }
-
-  // Delegate stats processing to a Web Worker for performance
-  const worker = new Worker(new URL("./statisticsWorker", import.meta.url), { type: "module" })
-
-  worker.postMessage({
-    type: "korpStatistics",
-    data,
-    // Worker code cannot import settings
-    groupStatistics: settings.group_statistics,
-  } satisfies StatisticsWorkerMessage)
-
-  // Return a promise that resolves when the worker is done
-  return new Promise((resolve) => {
-    worker.onmessage = (e: MessageEvent<Dataset>) => {
-      // Terminate worker to free up resources
-      worker.terminate()
-      const rows = e.data
-
-      // Format the values of the attributes we are reducing by
-      for (const row of rows) {
-        if (isTotalRow(row)) continue
-        for (const attr of reduceVals) {
-          const stringifier = stringifiers[attr]?.token || String
-          const listStringifier = stringifiers[attr]?.list
-          const words = compact(
-            isStandardSingleRow(row)
-              ? row.statsValues.map((word) => word[attr]?.[0])
-              : row.statsValues.map((words) => words[0][attr]?.[0]),
-          )
-          const formatted = listStringifier
-            ? listStringifier(words)
-            : joinWords(words.map(stringifier))
-          row.formattedValue[attr] = formatted
-        }
-      }
-
-      let processed: StatisticsProcessed = { rows, params }
-
-      if (postprocess) processed = postprocess(processed)
-
-      resolve(processed)
-    }
-  })
-}
-
-export function getRowCqp(
-  row: SingleRow,
-  ignoreCase: string[],
-  cqpStringifiers: Record<string, CqpStringifier | undefined>,
-): string {
-  // isPhraseLevelDisjunction can be set in custom code for constructing cqp like: ([] | [])
+  // Phrase-level disjunction can be enabled in custom code for constructing cqp like: ([] | [])
   if (isPhraseLevelDisjunctionRow(row)) {
-    // In this case the statsValues array is one level deeper
-    return row.statsValues.map((values) => getCqp(values, ignoreCase, cqpStringifiers)).join(" | ")
+    // In this case create one CQP token sequence for each item in the group
+    return row.values.map((value) => getCqp(valuesByToken(value), ignoreCase)).join(" | ")
   }
 
   // Normal case
-  return getCqp(row.statsValues, ignoreCase, cqpStringifiers)
+  return getCqp(values, ignoreCase)
+}
+
+/** Transpose value object to array of objects, one per token */
+export function valuesByToken<T>(values: Record<string, T[]>): Record<string, T>[] {
+  const tokens: Record<string, T>[] = []
+  for (const [attr, vals] of Object.entries(values)) {
+    vals.forEach((val, j) => {
+      tokens[j] ??= {}
+      tokens[j][attr] = val
+    })
+  }
+  return tokens
 }
 
 export function getCqp(
-  hitValues: Record<string, string[]>[],
-  ignoreCase: string[],
-  cqpStringifiers: Record<string, CqpStringifier | undefined>,
+  hitValues: Record<string, null | string>[],
+  ignoreCase: string[] = [],
 ): string {
   const tokens = hitValues
     .map((token) =>
-      Object.entries(token).map(([attr, values]) =>
-        reduceCqp(attr, values, ignoreCase.includes(attr), cqpStringifiers[attr]),
-      ),
+      Object.entries(token).map(([name, value]) => {
+        if (value) return reduceCqp(name, value, ignoreCase.includes(name))
+        // Handle null value
+        const attribute = corpusSelection.getReduceAttrs()[name]
+        const cqpName = attribute ? prefixAttr(attribute) : name
+        if (attribute?.type === "set") return `ambiguity(${cqpName}) = 0`
+        return `${cqpName} = "__UNDEF__"`
+      }),
     )
     .map((conditions) => "[" + conditions.join(" & ") + "]")
 
@@ -114,30 +56,20 @@ export function getCqp(
 }
 
 /** Build a CQP condition for an attribute and a (set of) values */
-function reduceCqp(
-  name: string,
-  /** `values` is multiple if multiple result rows were grouped into one, e.g. ranked or MWE */
-  values: string[],
-  ignoreCase: boolean,
-  cqpStringifier?: CqpStringifier,
-): string {
+function reduceCqp(name: string, value: string, ignoreCase: boolean): string {
   // Note: undefined if name is `word`
   const attr = corpusSelection.getReduceAttrs()[name]
-
-  // Use named CQP'ifier from custom config code. It must escape values as regex.
-  if (cqpStringifier) return cqpStringifier(values, ignoreCase)
-
   const cqpName = attr ? prefixAttr(attr) : name
 
   // Empty value: for multi-value attr, match tokens with 0 values.
   // For structs, use negative container test. For other attrs, compare to empty string. The statistics data doesn't distinguish these.
-  if (values[0] == "")
+  if (value == "")
     return attr?.type == "set" ? `ambiguity(${cqpName}) = 0` : `(!${cqpName} | ${cqpName} = "")`
 
   // Escape values for use in CQP regex
-  values = values.map(regescape)
-  // Combine grouped values
-  const cqpValue = values.length > 1 ? splitSuffix(values[0])[0] + "(:[-0-9\\.]+)*" : values[0]
+  value = regescape(value)
+  // Allow for suffixes
+  if (settings.group_statistics.includes(name)) value += "(:[-0-9\\.]+)*"
   // Support case-insensitive search
   const flag = ignoreCase ? " %c" : ""
 
@@ -145,28 +77,28 @@ function reduceCqp(
 
   // For a ranked attribute, only match the first value in the list.
   // The rank suffix is handled above (replaced with a wildcard or left in place).
-  if (attr?.ranked) return `${cqpName} = '\\|${cqpValue}.*'${flag}`
+  if (attr?.ranked) return `${cqpName} = '\\|${value}.*'${flag}`
 
-  return `${cqpName} ${op} '${cqpValue}'${flag}`
+  return `${cqpName} ${op} '${value}'${flag}`
 }
 
 export function createStatisticsCsv(
-  data: Dataset,
+  data: Row[],
   attrs: string[],
   corpusTitles: Record<string, string>,
   relative: boolean,
   totalStr: string,
 ): (string | number)[][] {
   /** Which value to pick from each `[abs, rel]` cell */
-  const frequencyIndex = relative ? 1 : 0
+  const freqKey = relative ? "relative" : "absolute"
   const header = [...attrs, totalStr, ...Object.values(corpusTitles)]
 
   const output = data.map((row) => {
-    // One cell per grouped attribute
-    const attrValues = attrs.map((attr) => (isTotalRow(row) ? "Σ" : row.plainValue[attr]!))
+    // One cell per attribute
+    const attrValues = attrs.map((attr) => (isTotalRow(row) ? "Σ" : row.value[attr].join(" ")))
     const corpusIds = Object.keys(corpusTitles)
-    const frequencies = corpusIds.map((id) => row.count[id.toUpperCase()]![frequencyIndex])
-    return [...attrValues, row.total[frequencyIndex], ...frequencies]
+    const frequencies = corpusIds.map((id) => row.corpora[id]?.[freqKey] || 0)
+    return [...attrValues, row.combined[freqKey], ...frequencies]
   })
 
   return [header, ...output]

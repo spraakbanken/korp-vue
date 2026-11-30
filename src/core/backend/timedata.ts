@@ -1,106 +1,94 @@
-import { assignWith, memoize, omit, pickBy, range } from "lodash-es"
-import type { Histogram } from "./types"
-import { korpRequest } from "./common"
+import { assignWith, compact, memoize, partition, range, sumBy } from "lodash-es"
+import { backendQuery } from "./client"
 import settings from "@/core/config"
-import { corpusListing, corpusSelection } from "../corpora/corpusListing"
+import { corpusListing } from "../corpora/corpusListing"
+import type { TokenDistributionPeriod, UndatedTokenDistributionPeriod } from "./korp-api"
+import { auth } from "../auth"
+import { isDated } from "../time"
 
-export type TimeData = {
-  byYear: [number, number][]
+export type GlobalTimeData = TimeData & {
+  corpora: { [id: string]: TimeData }
+}
+
+type TimeData = {
+  dated: YearSeries
   undated: number
 }
+
+/** Numeric data by year. */
+export type YearSeries = Record<number, number>
+
+type Period = TokenDistributionPeriod | UndatedTokenDistributionPeriod
 
 /**
  * Time data, if available.
  *
  * This gets set in `getTimeData()`, so make sure to await that before using this.
  */
-export let timeData: TimeData | undefined
+export let timeData: GlobalTimeData | undefined
 
 /** Fetch and process time data for all corpora in the mode. */
-export const getTimeData: () => Promise<TimeData | undefined> = memoize(async () => {
+export const getTimeData: () => Promise<GlobalTimeData | undefined> = memoize(async () => {
   if (!settings.has_timespan) return undefined
 
-  const corpus = corpusListing.stringify()
-  if (!corpus) return undefined
+  const corpora = corpusListing.corpora
+    .filter((corpus) => !corpus.protected || auth.getCredentials().includes(corpus.id))
+    .map((corpus) => corpus.id)
+  if (!corpora.length) return undefined
 
-  const data = await korpRequest("timespan", { granularity: "y", corpus })
+  const data = await backendQuery("/token-distribution", { corpora, granularity: "year" })
 
-  const rest = data.combined[""] || 0
-  delete data.combined[""]
-
-  expandTimeStruct(data.combined)
-
-  // Re-structure the combined counts as year-count tuples for plotting
-  const combined: [number, number][] = Object.entries(data.combined)
-    .filter(([key, val]) => key && val)
-    .map(([key, val]) => [parseInt(key), val])
-  combined.sort((a, b) => a[0] - b[0])
-  if (combined.length == 0) return { byYear: [], undated: 0 }
-
-  addToCorpora(data.corpora)
+  const { dated, undated } = normalizeYearDistribution(data.combined!)
 
   // Store time data for non-async use
-  timeData = { byYear: combined, undated: rest }
-  return timeData
-})
-
-/** Add each missing year with the previous year's value */
-function expandTimeStruct(struct: Histogram): void {
-  const years = Object.keys(struct)
-    .filter((key) => key !== "")
-    .map(Number)
-  if (!years.length) return
-
-  const minYear = Math.min(...years)
-  const maxYear = Math.max(...years)
-
-  if (Number.isNaN(maxYear) || Number.isNaN(minYear)) {
-    console.log("expandTimestruct broken, years:", years)
-    return
+  timeData = {
+    dated,
+    undated,
+    corpora: {},
   }
 
-  let prevCount = struct[`${minYear}`]
-  for (const year of range(minYear, maxYear)) {
-    if (struct[`${year}`] == undefined) struct[`${year}`] = prevCount
-    else prevCount = struct[`${year}`]
-  }
-}
-
-/** Add time data to corpora */
-function addToCorpora(dataByCorpus: Record<string, Histogram>) {
-  for (const [id, struct] of Object.entries(dataByCorpus)) {
-    const corpus = settings.corpora[id.toLowerCase()]
-    expandTimeStruct(struct)
-    corpus.non_time = struct[""]
-    corpus.time = omit(struct, "")
+  // Process corpus-specific data
+  for (const [id, periods] of Object.entries(data.corpora!)) {
+    const corpus = corpusListing.get(id)
+    timeData.corpora[id] = normalizeYearDistribution(periods)
     // Enable the special date interval search attribute for corpora that have some timestamped data
-    if (Object.keys(corpus.time).length > 1) {
+    if (Object.keys(timeData.corpora[id].dated).length) {
       corpus.common_attributes ??= {}
       corpus.common_attributes.date_interval = true
     }
   }
-
   // Update list of common attributes
   corpusListing.updateAttributes()
+
+  return timeData
+})
+
+function normalizeYearDistribution(periods: Period[]) {
+  const [datedPeriods, undatedPeriods] = partition(periods, isDated<TokenDistributionPeriod>)
+  const undated = sumBy(undatedPeriods, (period) => period.tokens)
+
+  const dated: Record<number, number> = {}
+  for (const period of datedPeriods) {
+    if (!period.tokens) continue
+    const startYear = parseInt(period.start.slice(0, 4))
+    const endYear = parseInt(period.end.slice(0, 4))
+    const years = range(startYear, endYear + 1)
+    for (const year of years) dated[year] = period.tokens
+  }
+
+  return { dated, undated }
 }
 
-/** Data size per year of all corpora. */
-export const getTimeDataPairs = (): [number, number][] => timeData!.byYear
-
-/** Get data size per year of all corpora. */
-export const getSeries = () => Object.fromEntries(getTimeDataPairs()) as YearSeries
-
-/** Get data size per year of selected corpora. */
-export function getSeriesSelected() {
-  // `pickBy` removes zeroes.
-  const series = corpusSelection.map((corpus) => ("time" in corpus ? pickBy(corpus.time) : {}))
+/** Sum time data for given corpus ids */
+export function combineCorpusTimeData(ids: string[], data = timeData): TimeData {
+  const corpusTimeData = compact(ids.map((id) => data?.corpora[id]))
   // Sum the counts by year of all corpora
-  return assignWith<YearSeries>(
+  const dated = assignWith<YearSeries>(
     {},
-    ...series,
+    ...corpusTimeData.map((corpus) => corpus.dated),
     (sum: number | undefined, value: number) => (sum || 0) + value,
   )
+  // Sum undated token count
+  const undated = sumBy(corpusTimeData, (corpus) => corpus.undated)
+  return { dated, undated }
 }
-
-/** Numeric data by year. */
-export type YearSeries = Record<number, number>

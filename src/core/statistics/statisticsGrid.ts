@@ -1,6 +1,6 @@
 import { zip } from "lodash-es"
 import "slickgrid/dist/styles/css/slick.grid.css"
-import { isTotalRow, type Dataset, type Row, type SingleRow } from "./statistics.types"
+import { isTotalRow, type Row, type SingleRow } from "./statistics.types"
 import {
   SlickCheckboxSelectColumn,
   SlickGrid,
@@ -14,13 +14,16 @@ import { compareLabels, formatFrequency, locObj } from "../i18n"
 import type { LangString } from "../model/locale"
 import { icon } from "@fortawesome/fontawesome-svg-core"
 import { faChartPie } from "@fortawesome/free-solid-svg-icons"
+import type { ListStringifier, Stringifier } from "@/core/corpora/attributes.types"
+import { stringifyValues } from "../corpora/attribute"
 
 export class StatisticsGrid extends SlickGrid<Row> {
   constructor(
     el: HTMLElement,
-    data: Dataset,
+    data: Row[],
     corpusIds: string[],
     attrs: string[],
+    stringifiers: Record<string, { token: Stringifier; list?: ListStringifier }>,
     totalsLabel: LangString,
     protected getLang: () => string,
     getRelative: () => boolean,
@@ -31,6 +34,7 @@ export class StatisticsGrid extends SlickGrid<Row> {
     const { columns, checkboxSelector } = createColumns(
       corpusIds,
       attrs,
+      stringifiers,
       totalsLabel,
       getLang,
       getRelative,
@@ -70,6 +74,18 @@ export class StatisticsGrid extends SlickGrid<Row> {
       this.render()
     })
 
+    function getSorter(type: string, col: string | number): (a: SingleRow, b: SingleRow) => number {
+      if (type == "hit_value") {
+        // Compare by stringified values – potentially heavy
+        const { token, list } = stringifiers[col] || {}
+        return compareLabels((row) => stringifyValues(row.value[col], token, list))
+      }
+      if (type == "total") return (a, b) => a.combined.absolute - b.combined.absolute
+      if (type == "count")
+        return (a, b) => (a.corpora[col]?.absolute || 0) - (b.corpora[col]?.absolute || 0)
+      return () => 0
+    }
+
     this.setSortColumn("total", false)
 
     this.onClick.subscribe((e, args) => {
@@ -97,22 +113,11 @@ export class StatisticsGrid extends SlickGrid<Row> {
   }
 }
 
-function getSorter(type: string, col: string | number): Comparer<SingleRow> {
-  const sorters: Record<string, Comparer<SingleRow>> = {
-    hit_value: compareLabels((row) => row.formattedValue[col] || ""),
-    total: (a, b) => a.total[0] - b.total[0],
-    count: (a, b) => (a.count[col]?.[0] || 0) - (b.count[col]?.[0] || 0),
-  }
-
-  return sorters[type] || (() => 0)
-}
-
-type Comparer<T> = (a: T, b: T) => number
-
 /** Create SlickGrid column definitions for statistics data. */
 function createColumns(
   corpora: string[],
   attrs: string[],
+  stringifiers: Record<string, { token: Stringifier; list?: ListStringifier }>,
   totalsLabel: LangString,
   getLang: () => string,
   getRelative: () => boolean,
@@ -124,10 +129,9 @@ function createColumns(
   )
 
   // This sorting will not react to language change, but that's quite alright, we like columns staying in place.
-  corpora.sort(compareLabels((id) => locObj(settings.corpora[id.toLowerCase()]!.title)))
+  corpora.sort(compareLabels((id) => locObj(settings.corpora[id].title)))
 
   const minWidth = 100
-  const dir = settings["dir"] ? `dir="${settings["dir"]}"` : ""
   const columns: SlickgridColumn[] = []
 
   const checkboxSelector = new SlickCheckboxSelectColumn({})
@@ -147,8 +151,9 @@ function createColumns(
       sortable: true,
       formatter: (row, cell, value, columnDef, data: Row) => {
         if (isTotalRow(data)) return "Σ"
-        const output = data.formattedValue[reduceVal!] || `<span class="opacity-50">—</span>`
-        return `<div data-row="${data.rowId}" ${dir}>${output}</div>`
+        const { token, list } = stringifiers[reduceVal] || {}
+        const output = stringifyValues(data.value[reduceVal], token, list)
+        return settings.dir ? `<div dir="${settings.dir}">${output}</div>` : output
       },
       minWidth,
       cssClass: "parameter-column link",
@@ -178,8 +183,8 @@ function createColumns(
     field: "total",
     sortable: true,
     defaultSortAsc: false,
-    formatter: (row, cell, value) => {
-      return formatFrequency(value, getRelative(), getLang())
+    formatter: (row, cell, value, columnDef, dataContext) => {
+      return formatFrequency(dataContext.combined, getRelative(), getLang())
     },
     minWidth,
     cssClass: "total-column text-right link",
@@ -189,12 +194,12 @@ function createColumns(
   corpora.forEach((id) =>
     columns.push({
       id,
-      getName: (lang) => locObj(settings.corpora[id.toLowerCase()]!.title, lang),
+      getName: (lang) => locObj(settings.corpora[id]!.title, lang),
       field: "count",
       sortable: true,
       defaultSortAsc: false,
-      formatter: (row, cell, value) => {
-        return formatFrequency(value[id], getRelative(), getLang())
+      formatter: (row, cell, value, columnDef, dataContext) => {
+        return formatFrequency(dataContext.corpora[id], getRelative(), getLang())
       },
       minWidth,
       cssClass: "text-right link",

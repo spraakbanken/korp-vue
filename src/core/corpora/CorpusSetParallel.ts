@@ -16,7 +16,6 @@ export class CorpusSetParallel extends CorpusSet {
   protected langs: string[] = []
 
   pick(ids: string[]): CorpusSetParallel {
-    ids = ids.map((id) => id.toLowerCase())
     const cl = new CorpusSetParallel()
     cl.pickFrom(this, ids)
     cl.setLangs(this.langs)
@@ -34,6 +33,19 @@ export class CorpusSetParallel extends CorpusSet {
       })
     const idsAll = corpora.map((corpus) => corpus.id)
     super.pickFrom(source, idsAll)
+  }
+
+  getIds(onlyMain = false): string[] {
+    const lists = this.getLinksFromLangs()
+
+    if (onlyMain) {
+      // Select corpora in the first search language
+      const corpora = lists.flat().filter((item) => item.lang === this.langs[0])
+      return corpora.map((corpus) => corpus.id)
+    }
+
+    // Format pairs like X-SV|X-DA, X-SV|X-EN...
+    return lists.flatMap(([main, ...others]) => others.map((other) => `${main.id}|${other.id}`))
   }
 
   setLangs(langs: string[]): void {
@@ -124,7 +136,7 @@ export class CorpusSetParallel extends CorpusSet {
   }
 
   /** Get the within and context queries */
-  getAttributeQuery(attr: "context" | "within"): string {
+  getAttributeQuery(attr: "context" | "within"): string[] {
     const struct = this.getLinksFromLangs()
     const output: string[][] = struct.map((corps) => {
       const [main, ...others] = corps
@@ -133,11 +145,11 @@ export class CorpusSetParallel extends CorpusSet {
         // For pivot corpus, use the linked corpus config instead
         const corpus = isPivot ? other : main
         const value = Object.keys(corpus[attr])[0]
-        return `${main.id}|${other.id}`.toUpperCase() + ":" + value
+        return `${main.id}|${other.id}` + ":" + value
       })
     })
 
-    return output.join(",")
+    return output.flat()
   }
 
   getContextParams() {
@@ -147,24 +159,8 @@ export class CorpusSetParallel extends CorpusSet {
     }
   }
 
-  getWithinParam(): string {
+  getWithinParam(): string[] {
     return this.getAttributeQuery("within")
-  }
-
-  stringify(onlyMain?: boolean): string {
-    const lists = this.getLinksFromLangs()
-
-    if (onlyMain) {
-      // Select corpora in the first search language
-      const corpora = lists.flat().filter((item) => item.lang === this.langs[0])
-      return corpora.map((corpus) => corpus.id.toUpperCase()).join()
-    }
-
-    // Format pairs like X-SV|X-DA,X-SV|X-EN...
-    return lists
-      .flatMap(([main, ...others]) => others.map((other) => `${main.id}|${other.id}`))
-      .join()
-      .toUpperCase()
   }
 
   get(corpusID: string): PCorpus {

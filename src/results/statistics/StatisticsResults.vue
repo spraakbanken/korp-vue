@@ -1,11 +1,15 @@
 <script setup lang="ts">
-import { NoSupportedCorporaError, StatsProxy } from "@/core/backend/proxy/StatsProxy"
 import {
-  createStatisticsCsv,
-  getRowCqp,
-  processStatisticsResult,
-} from "@/core/statistics/statistics"
-import { isTotalRow, type Row } from "@/core/statistics/statistics.types"
+  FrequenciesEndpoint,
+  NoSupportedCorporaError,
+} from "@/core/backend/endpoints/FrequenciesEndpoint.ts"
+import { createStatisticsCsv, getRowCqp } from "@/core/statistics/statistics"
+import {
+  isTotalRow,
+  type Row,
+  type StatisticsResult,
+  type TotalRow,
+} from "@/core/statistics/statistics.types"
 import { ExampleTask } from "@/core/task/ExampleTask"
 import { useAppStore } from "@/store/useAppStore"
 import { watchImmediate } from "@vueuse/core"
@@ -27,13 +31,14 @@ import { locObj, percentage } from "@/core/i18n"
 import { useStringifiers } from "@/attributes/useStringifiers"
 import { fromKeys } from "@/core/util"
 import settings from "@/core/config"
-import type { CountResponse } from "@/core/backend/types/count"
+import type { FrequenciesResponse } from "@/core/backend/korp-api"
 import useSearchStore from "@/search/useSearchStore"
 import type { AttributeOption } from "@/core/corpora/CorpusSet"
 import { useMatomo } from "vue3-matomo"
 import { useResult } from "../useResult"
 import ResultsDisplay from "../ResultsDisplay.vue"
 import { injectionKeys } from "@/injection.ts"
+import { stringifyValues } from "@/core/corpora/attribute.ts"
 
 const UPDATE_DELAY_MS = 500
 
@@ -44,7 +49,7 @@ const { stats_reduce, stats_reduce_insensitive } = storeToRefs(store)
 const { t } = useI18n()
 const { createTab } = useDynamicTabs()
 const { activeSearch } = storeToRefs(useSearchStore())
-const { getStringifier, getListStringifier, getCqpStringifier } = useStringifiers()
+const { getStringifier, getListStringifier } = useStringifiers()
 const matomo = useMatomo()
 
 const postprocess = inject(injectionKeys.hook.statisticsPostprocess, undefined)
@@ -52,14 +57,12 @@ const cqp = computed(() => activeSearch.value?.cqp || "[]")
 const isLimited = ref(false)
 const unsupportedRatio = ref(0)
 const unsupportedAttributes = ref<AttributeOption[]>([])
-const rawResponse = ref<CountResponse>()
+const rawResponse = ref<FrequenciesResponse>()
 const rowsSelected = ref<Row[]>([])
 let withinSearched: string | null = null
 const { statsRelative } = storeToRefs(store)
 
-const proxy = new StatsProxy().setProgressHandler((report) => {
-  progress.value = report.percent
-})
+const endpoint = new FrequenciesEndpoint()
 
 /** Number of statistics rows except the totals row */
 const rowCount = computed(() => data.value && data.value.rows.length - 1)
@@ -67,7 +70,7 @@ const rowCount = computed(() => data.value && data.value.rows.length - 1)
 onMounted(() => matomo.value?.trackEvent("Statistics", "Activate"))
 
 /** Whether searched material is dated */
-const isDated = computed(() => !!activeSearch.value?.corpora.getYearRange())
+const isDated = computed(() => !!activeSearch.value?.corpora.getTimeRange())
 
 const stringifiers = computed(() => {
   if (!activeSearch.value) return {}
@@ -78,7 +81,6 @@ const stringifiers = computed(() => {
     return {
       token: getStringifier(attribute) || String,
       list: getListStringifier(attribute),
-      cqp: getCqpStringifier(attribute),
     }
   })
 })
@@ -86,7 +88,6 @@ const stringifiers = computed(() => {
 async function load() {
   // Empty search is possible when doing comparison first
   if (!activeSearch.value) return
-  const corpora = activeSearch.value.corpora
   withinSearched = store.within
   const attrs = stats_reduce.value
   const ignoreCase = stats_reduce_insensitive.value
@@ -95,25 +96,41 @@ async function load() {
     throw new Error(t("result.statistics.parallel_query_not_supported"))
   }
 
+  if (Object.keys(store.cqpParallel).length > 1) {
+    throw new Error(t("result.statistics.parallel_query_not_supported"))
+  }
+
   // Statistics does not support parallel queries
   const cqpValue = settings.parallel ? cqp.value.replace(/\:LINKED_CORPUS.*/, "") : cqp.value
 
-  const counts = await proxy.makeRequest(cqpValue, attrs, withinSearched, ignoreCase)
-
-  const result = await processStatisticsResult(
-    corpora.stringify(false),
-    counts,
-    attrs,
-    ignoreCase,
-    cqpValue,
-    stringifiers.value,
-    postprocess,
+  const counts = await endpoint.stream(
+    { attrs, cqp: cqpValue, defaultWithin: withinSearched, ignoreCase },
+    (percent) => (progress.value = percent),
   )
 
-  rawResponse.value = proxy.getResponse()
-  isLimited.value = !!settings["statistics_limit"] && counts.combined.rows.length < counts.count
-  unsupportedRatio.value = proxy.unsupportedRatio
-  unsupportedAttributes.value = proxy.unsupportedAttributes
+  // Prepend a row with the totals
+  const totalRow: TotalRow = {
+    combined: counts.combined.sums,
+    corpora: mapValues(counts.corpora, (corpus) => corpus.sums),
+    isTotal: true,
+  }
+
+  const rows: Row[] = [totalRow, ...counts.rows]
+
+  const result: StatisticsResult = {
+    rows,
+    ignoreCase,
+    originalCorpora: endpoint.originalCorpora,
+  }
+
+  // Run optional postprocessing hook
+  postprocess?.(result)
+
+  rawResponse.value = endpoint.getResponse()
+  isLimited.value =
+    !!settings["statistics_limit"] && counts.rows.length < counts.combined.total_rows
+  unsupportedRatio.value = endpoint.unsupportedRatio
+  unsupportedAttributes.value = endpoint.unsupportedAttributes
 
   return result
 }
@@ -123,7 +140,7 @@ function onError(error: unknown) {
   return error
 }
 
-const { data, loadResult } = useResult(progress, load, proxy, onError)
+const { data, loadResult } = useResult(progress, load, endpoint, onError)
 
 // Start watching search query
 watchImmediate(activeSearch, () => loadResult())
@@ -140,7 +157,7 @@ function onClickValue(corpusIds: string[], subcqp?: string) {
   const cqps = [cqp.value]
   if (subcqp) cqps.push(subcqp)
 
-  const within = proxy.getParams()?.default_within
+  const within = endpoint.getParams()?.default_within
   const task = new ExampleTask(corpusIds, cqps, within)
   createTab(() => t("result.kwic"), task)
   matomo.value?.trackEvent("Statistics", "Subsearch")
@@ -174,13 +191,16 @@ function openMapTab(attribute: MapAttributeOption, relative: boolean) {
 }
 
 function getSubqueries() {
-  const cqpStringifiers = mapValues(stringifiers.value, (s) => s.cqp)
-
   const subqueries: [string, string][] = []
   for (const row of rowsSelected.value) {
     if (isTotalRow(row)) continue
-    const cqp = getRowCqp(row, stats_reduce_insensitive.value, cqpStringifiers)
-    const label = stats_reduce.value.map((attr) => row.formattedValue[attr]).join(", ")
+    const cqp = getRowCqp(row, stats_reduce_insensitive.value)
+    const label = stats_reduce.value
+      .map((attr) => {
+        const { token, list } = stringifiers.value[attr] || {}
+        return stringifyValues(row.value[attr], token, list)
+      })
+      .join(", ")
     subqueries.push([cqp, label])
   }
   return subqueries
@@ -224,7 +244,7 @@ function createExport() {
           name="statistics"
           :get-rows="createExport"
           :json="rawResponse"
-          endpoint="count"
+          endpoint="frequencies"
         />
       </template>
     </OptionsBar>
@@ -277,8 +297,8 @@ function createExport() {
       <StatisticsGrid
         v-if="data"
         :attributes="stats_reduce"
-        :rows="data.rows"
-        :params="data.params"
+        :result="data"
+        :stringifiers
         v-model="rowsSelected"
         @click-value="onClickValue($event.corpusIds, $event.cqp)"
       />

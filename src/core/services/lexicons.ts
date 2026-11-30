@@ -1,6 +1,5 @@
-import { omit } from "lodash-es"
 import * as karp from "@/core/services/karp"
-import { korpRequest } from "./common"
+import { backendQuery } from "../backend/client"
 
 export type LemgramCount = { lemgram: string; count: number }
 
@@ -10,7 +9,7 @@ export type SenseResult = { sense: string; desc: string }
 export async function getLemgrams(
   wf: string,
   resources: string[],
-  corporaIDs: string[],
+  corpora: string[],
   count = false,
 ): Promise<LemgramCount[]> {
   // If no morphology specified, default to SALDO
@@ -20,14 +19,9 @@ export async function getLemgrams(
 
   if (!count) return lemgrams.map((lemgram) => ({ lemgram, count: -1 }))
 
-  const data = await korpRequest("lemgram_count", {
-    lemgram: lemgrams.join(","),
-    count: "lemgram",
-    corpus: corporaIDs.join(","),
-  })
-  const counts = omit(data, "time")
+  const data = await backendQuery("/lexeme-counts", { lexemes: lemgrams, corpora })
 
-  return lemgrams.map((lemgram) => ({ lemgram, count: counts[lemgram] || 0 }))
+  return lemgrams.map((lemgram) => ({ lemgram, count: data.lexeme_counts[lemgram] || 0 }))
 }
 
 /** Look up SALDO senses of lemgrams of a given wordform. */

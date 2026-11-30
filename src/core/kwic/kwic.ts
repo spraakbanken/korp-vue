@@ -1,8 +1,8 @@
-import { mapKeys, omit } from "lodash-es"
-import type { ApiKwic, KwicMatch, Token } from "../backend/types"
+import { mapKeys } from "lodash-es"
 import type { LangString } from "../model/locale"
 import settings from "../config"
 import { splitFirst } from "../util"
+import type { KwicRow as ApiKwicRow } from "../backend/korp-api"
 
 export type Row = KwicRow | LinkedKwicRow | CorpusHeading
 
@@ -16,7 +16,7 @@ export type KwicRow = {
   /** Attribute values for the context (e.g. sentence) */
   structs: Record<string, string | null>
   /** Specifies the position of the match in the context. If `in_order` is false, `match` will consist of a list of match objects, one per highlighted word */
-  match: KwicMatch[]
+  match: ApiKwicRow["matches"]
   /** The id of a linked row, if any */
   link?: string
 }
@@ -49,7 +49,7 @@ export type KwicToken = {
   _matchSentence: boolean
 }
 
-export type LinkedKwicToken = Token & {
+export type LinkedKwicToken = {
   /** Unique within this KWIC page */
   id: string
   word: string
@@ -78,7 +78,7 @@ export type HitsPictureItem = {
 }
 
 /** Transform backend KWIC data to be easier to use in frontend code */
-export function massageData(rows: ApiKwic[]): Row[] {
+export function massageData(rows: ApiKwicRow[]): Row[] {
   let counter = 1
   const getId = () => `kwic${counter++}`
 
@@ -87,7 +87,7 @@ export function massageData(rows: ApiKwic[]): Row[] {
   const output: Row[] = []
 
   for (const row of rows) {
-    const corpusId = row.corpus.toLowerCase()
+    const corpusId = row.corpus
     const [mainCorpusId, id] = settings.parallel ? splitFirst("|", corpusId) : [corpusId, corpusId]
 
     const corpus = settings.corpora[id]!
@@ -107,8 +107,7 @@ export function massageData(rows: ApiKwic[]): Row[] {
 
     // When using `in_order=false`, there are multiple matches
     // Otherwise, cast single match to array for consistency
-    const matches = !(row.match instanceof Array) ? [row.match] : row.match
-    const isMatch = (i: number) => matches.some(({ start, end }) => start <= i && i < end)
+    const isMatch = (i: number) => row.matches.some(({ start, end }) => start <= i && i < end)
 
     // Copy struct attributes to tokens
     /** Currently open structural elements (e.g. `<ne>`) */
@@ -138,13 +137,13 @@ export function massageData(rows: ApiKwic[]): Row[] {
       // Output token
       const tokenOut: KwicToken = {
         id: getId(),
-        word: token.word,
         position: i,
         // Copy positional attributes
         attrs: {
-          ...omit(token, "structs"),
+          ...token.attributes,
           ...structAttrs,
         },
+        word: token.word || "—",
         _match: isMatch(i),
         _matchSentence: isMatchSentence(i),
       }
@@ -157,7 +156,7 @@ export function massageData(rows: ApiKwic[]): Row[] {
       corpus: mainCorpusId,
       tokens,
       structs: { ...row.structs },
-      match: matches,
+      match: row.matches,
     }
     output.push(rowOut)
 
@@ -167,9 +166,9 @@ export function massageData(rows: ApiKwic[]): Row[] {
 
       const tokens = tokensAligned.map((token, i) => ({
         id: getId(),
-        word: token.word,
+        word: token.word || "—",
         position: i,
-        attrs: omit(token, "structs"),
+        attrs: token.attributes,
       }))
 
       const id = getId()
@@ -193,20 +192,17 @@ export function massageData(rows: ApiKwic[]): Row[] {
 
 /** Find span of sentence containing the match */
 // This is used in context mode to highlight the sentence.
-function findMatchSentence(row: ApiKwic): [number, number] {
-  const matches = Array.isArray(row.match) ? row.match : [row.match]
-  let start = matches[0]!.start
-  let end = matches[matches.length - 1]!.end
+function findMatchSentence(row: ApiKwicRow): [number, number] {
+  let start = row.matches[0]!.start
+  let end = row.matches[row.matches.length - 1]!.end
 
   for (; start >= 0; start--) {
-    const token = row.tokens[start]
-    const sentenceOpen = (token?.structs?.open || []).some((attr) => attr.sentence)
+    const sentenceOpen = (row.tokens[start].structs?.open || []).some((attr) => attr.sentence)
     if (sentenceOpen) break
   }
 
   for (; end < row.tokens.length; end++) {
-    const token = row.tokens[end]
-    const closed = token?.structs?.close || []
+    const closed = row.tokens[end].structs?.close || []
     if (closed.includes("sentence")) break
   }
 

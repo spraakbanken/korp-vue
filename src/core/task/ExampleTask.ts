@@ -1,29 +1,44 @@
-import { ExampleProxy } from "../backend/proxy/ExampleProxy"
-import type { QueryData } from "../backend/proxy/QueryProxyBase"
+import type { ProgressHandler } from "../backend/client.types"
+import { ConcordanceEndpoint, type ConcordanceData } from "../backend/endpoints/ConcordanceEndpoint"
 import { corpusListing } from "../corpora/corpusListing"
 import type { CorpusSet } from "../corpora/CorpusSet"
 import { TaskBase } from "./TaskBase"
 
-export class ExampleTask extends TaskBase<QueryData> {
+export class ExampleTask extends TaskBase<ConcordanceData> {
   readonly corpora: CorpusSet
-  readonly proxy: ExampleProxy
+  readonly endpoint = new ConcordanceEndpoint()
 
   constructor(
     readonly corpusIds: string[],
     readonly cqps: string[],
-    defaultWithin?: string,
+    readonly defaultWithin?: string,
     readonly isReadingInit = false,
   ) {
     super()
     this.corpora = corpusListing.pick(corpusIds)
-    this.proxy = new ExampleProxy(corpusIds, cqps, defaultWithin)
   }
 
-  abort(): void {
-    this.proxy.abort()
+  abort() {
+    this.endpoint.abort()
   }
 
-  send(page: number, hpp: number, reuseCounts: boolean, isReading: boolean): Promise<QueryData> {
-    return this.proxy.makeRequest(page, hpp, reuseCounts, isReading)
+  send(
+    page: number,
+    limit: number,
+    reuseCounts: boolean,
+    isReading: boolean,
+    onProgress: ProgressHandler,
+  ): Promise<ConcordanceData> {
+    return this.endpoint.stream(
+      {
+        corpora: this.corpusIds,
+        cqp: this.cqps,
+        display: isReading ? "context" : "kwic",
+        page,
+        limit,
+        reuseCounts,
+      },
+      onProgress,
+    )
   }
 }

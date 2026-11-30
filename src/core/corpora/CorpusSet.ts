@@ -37,28 +37,28 @@ export class CorpusSet {
   }
 
   get(key: string): Corpus {
-    const corpus = this.corpora.find((corpus) => corpus.id == key.toLowerCase())
+    const corpus = this.corpora.find((corpus) => corpus.id == key)
     if (!corpus) throw new Error(`No corpus with id ${key}`)
     return corpus
   }
 
   /** Creates a new CorpusSet from an id subset */
   pick(ids: string[]) {
-    ids = ids.map((id) => id.toLowerCase())
     const cl = new CorpusSet()
     cl.pickFrom(this, ids)
     return cl
-  }
-
-  /** Corpus ids, in lowercase by default */
-  getIds(uppercase = false): string[] {
-    return this.map((corpus) => (uppercase ? corpus.id.toUpperCase() : corpus.id))
   }
 
   /** Replace all our elements with selected ones from another set */
   pickFrom(source: CorpusSet, ids: string[]) {
     this.corpora = source.corpora.filter((corpus) => ids.includes(corpus.id))
     this.updateAttributes()
+  }
+
+  /** Corpus ids, in lowercase by default */
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- onlyMain param is used in subclass
+  getIds(onlyMain?: boolean): string[] {
+    return this.map((corpus) => corpus.id)
   }
 
   map<T>(f: (corpus: Corpus) => T): T[] {
@@ -71,7 +71,7 @@ export class CorpusSet {
   }
 
   getTokenCount(): number {
-    return sum(this.map((corpus) => parseInt(corpus.info.Size || "0")))
+    return sum(this.map((corpus) => corpus.info.size))
   }
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- lang param is used in subclass
@@ -159,23 +159,22 @@ export class CorpusSet {
     )
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- onlyMain param is used in subclass
-  stringify(onlyMain?: boolean): string {
-    return this.map((corpus) => corpus.id.toUpperCase()).join()
-  }
-
   getWithinKeys(): string[] {
     const struct = this.map((corpus) => Object.keys(corpus.within))
     return union(...struct)
   }
 
-  getContextParams(isReading: boolean) {
-    const prefer = isReading
-      ? settings["default_reading_context"]
-      : settings["default_overview_context"]
-    const avoid = isReading
-      ? settings["default_overview_context"]
-      : settings["default_reading_context"]
+  getContextParams(display: "kwic" | "context" | "text" = "kwic") {
+    if (display == "text") return { default_context: "1 text" }
+
+    const prefer =
+      display == "context"
+        ? settings["default_reading_context"]
+        : settings["default_overview_context"]
+    const avoid =
+      display == "context"
+        ? settings["default_overview_context"]
+        : settings["default_reading_context"]
     const output: string[] = []
     for (const corpus of this.corpora) {
       const contexts = Object.keys(corpus.context)
@@ -183,28 +182,27 @@ export class CorpusSet {
         if (contexts.length > 1 && contexts.includes(avoid)) {
           contexts.splice(contexts.indexOf(avoid), 1)
         }
-        output.push(corpus.id.toUpperCase() + ":" + contexts[0])
+        output.push(corpus.id + ":" + contexts[0])
       }
     }
     return {
-      context: compact(output).join(),
+      context: compact(output),
       default_context: prefer,
     }
   }
 
   /**
-   * Calculate `within` parameter for the corpora, as a comma-separated list of corpora differing from the
-   * given default.
+   * Calculate `within` parameter for the corpora, as a list of corpora differing from the given default.
    */
-  getWithinParam(defaultWithin?: string): string | undefined {
+  getWithinParam(defaultWithin?: string): string[] | undefined {
     const output: string[] = []
     for (const corpus of this.corpora) {
       const withins = Object.keys(corpus.within)
       if (!defaultWithin || !withins.includes(defaultWithin)) {
-        output.push(corpus.id.toUpperCase() + ":" + withins[0])
+        output.push(corpus.id + ":" + withins[0])
       }
     }
-    return output.join() || undefined
+    return output || undefined
   }
 
   getCommonWithins(): Record<string, string> {
@@ -230,48 +228,37 @@ export class CorpusSet {
     return withins
   }
 
-  buildShowParams() {
-    const show: string[] = ["sentence"]
-    const show_struct: string[] = []
+  buildConcordanceAttributeParams(includeWhitespace = false) {
+    const attributes: string[] = ["sentence"]
+    const struct_attributes: string[] = []
 
     for (const corpus of this.corpora) {
-      show.push(...Object.keys(corpus.within).map((key) => key.split(" ").pop()!))
-      show.push(...Object.keys(corpus.attributes))
-
-      show_struct.push(...Object.keys(corpus["struct_attributes"]))
-      if (corpus["reading_mode"]) show_struct.push("text__id")
+      // Extract more struct names from the within setting
+      attributes.push(...Object.keys(corpus.within).map((key) => key.split(" ").pop()!))
+      // Add names of configured attributes
+      attributes.push(...Object.keys(corpus.attributes))
+      struct_attributes.push(...Object.keys(corpus["struct_attributes"]))
+      // Text id is required if reading mode is enabled
+      if (corpus["reading_mode"]) struct_attributes.push("text__id")
     }
+
+    if (includeWhitespace) attributes.push("_head", "_tail")
 
     return {
-      show: uniq(show).join(),
-      show_struct: uniq(show_struct).join(),
+      attributes: uniq(attributes),
+      struct_attributes: uniq(struct_attributes),
     }
-  }
-
-  /** First and last year with data */
-  getYearRange(): [number, number] | undefined {
-    // Find years that have non-zero counts in each corpus
-    const pairs = this.corpora.flatMap((corpus) => Object.entries(corpus.time || {}))
-    const years = pairs.filter(([, count]) => count > 0).map(([year]) => Number(year))
-    // Get first and last year
-    if (!years.length) return undefined
-    return [Math.min(...years), Math.max(...years)]
   }
 
   getTimeRange(): [Date, Date] | undefined {
+    // All non-empty first and last dates, unsorted
     const dateStrings = compact(
-      this.corpora.flatMap((corpus) => [corpus.info.FirstDate, corpus.info.LastDate]),
+      this.corpora.flatMap((corpus) => [corpus.info.first_date, corpus.info.last_date]),
     )
     if (!dateStrings.length) return undefined
-    const dates = dateStrings.sort().map((d) => new Date(d))
-    return [dates[0], dates[dates.length - 1]]
-  }
-
-  /** Percentage of data that is undated. */
-  getUndatedRatio(): number {
-    const non_time = sum(this.map((corpus) => corpus.non_time || 0))
-    const totalsize = sum(this.map((corpus) => Number(corpus.info.Size) || 0))
-    return non_time / totalsize
+    // Sort and get first and last dates as Date objects
+    const dates = dateStrings.sort()
+    return [new Date(dates[0]), new Date(dates[dates.length - 1])]
   }
 
   getWordAttributeGroups(setOperator: SetOperator, lang?: string): AttributeOption[] {
