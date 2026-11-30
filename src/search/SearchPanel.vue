@@ -8,7 +8,7 @@ import settings from "@/core/config"
 import SearchAdvanced from "./SearchAdvanced.vue"
 import SearchCompare from "./SearchCompare.vue"
 import useSearchHistory from "./useSearchHistory"
-import { useReactiveCorpusSelection } from "@/corpora/useReactiveCorpusSelection.ts"
+import { useReactiveCorpusSelection } from "@/corpora/useReactiveCorpusSelection"
 
 const store = useAppStore()
 const corpusSelection = useReactiveCorpusSelection()

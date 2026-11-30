@@ -5,7 +5,7 @@ import { useI18n } from "vue-i18n"
 import { useDynamicTabs } from "./useDynamicTabs"
 import { debounce } from "lodash-es"
 import { RelationsProxy } from "@/core/backend/proxy/RelationsProxy"
-import type { Relation, RelationsResponse, RelationsSort } from "@/core/backend/types/relations"
+import type { RelationsResponse, RelationsSort } from "@/core/backend/types/relations"
 import { formatWordOrLemgram, type MatchedRelation } from "@/core/wordpic"
 import WordpicRow from "./WordpicRow.vue"
 import HelpBadge from "@/components/HelpBadge.vue"
@@ -18,8 +18,8 @@ import { storeToRefs } from "pinia"
 import { useMatomo } from "vue3-matomo"
 import { useResult } from "./useResult"
 import ResultsDisplay from "./ResultsDisplay.vue"
-import { getWordPictureConfig } from "@/core/config/index.ts"
-import type { WordPictureDefItem } from "@/core/config/instanceConfig.types.ts"
+import { getWordPictureConfig } from "@/core/config/index"
+import type { WordPictureDefItem } from "@/core/config/instanceConfig.types"
 
 const LIMITS: readonly number[] = [15, 50, 100, 500, 1000]
 const UPDATE_DELAY_MS = 500
@@ -230,7 +230,8 @@ watch(showPos, () =>
       <p>{{ $t("result.wordpic.description.result") }}</p>
       <ul class="mb-0">
         <li v-for="(rels, pos) in configSummary" :key="pos">
-              <strong>{{ pos }}</strong>: {{ rels.join(", ") }}
+          <strong>{{ pos }}:</strong>
+          {{ rels.join(", ") }}
         </li>
       </ul>
     </HelpBox>

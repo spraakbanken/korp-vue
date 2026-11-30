@@ -33,7 +33,7 @@ import type { AttributeOption } from "@/core/corpora/CorpusSet"
 import { useMatomo } from "vue3-matomo"
 import { useResult } from "../useResult"
 import ResultsDisplay from "../ResultsDisplay.vue"
-import { injectionKeys } from "@/injection.ts"
+import { injectionKeys } from "@/injection"
 
 const UPDATE_DELAY_MS = 500
 

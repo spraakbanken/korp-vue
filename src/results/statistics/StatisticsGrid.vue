@@ -16,8 +16,8 @@ import { storeToRefs } from "pinia"
 import { onMounted, reactive, shallowRef, useTemplateRef, watch } from "vue"
 import { useI18n } from "vue-i18n"
 import CorpusDistributionChart from "./CorpusDistributionChart.vue"
-import { useStringifiers } from "@/attributes/useStringifiers.ts"
-import { fromKeys } from "@/core/util.ts"
+import { useStringifiers } from "@/attributes/useStringifiers"
+import { fromKeys } from "@/core/util"
 
 const props = defineProps<{
   attributes: string[]
