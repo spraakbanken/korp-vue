@@ -1,11 +1,10 @@
 <script lang="ts" setup>
 /** Content for the Extended search tab with a query builder GUI */
-import { computed, ref, watchEffect } from "vue"
+import { computed, onMounted, ref, watch, watchEffect } from "vue"
 import { useAppStore } from "@/store/useAppStore"
 import { createCondition, parse, stringify, supportsInOrder } from "@/core/cqp/cqp"
 import { type CqpQuery } from "@/core/cqp/cqp.types"
 import GlobalFilters from "../GlobalFilters.vue"
-import { watchImmediate } from "@vueuse/core"
 import { storeToRefs } from "pinia"
 import { splitFirst } from "@/core/util"
 import QueryBuilder from "./QueryBuilder.vue"
@@ -37,15 +36,20 @@ const isFreeOrderCompatible = computed(() => {
   return !withinMultiple && supportsInOrder(tokens.value)
 })
 
-// React to the `search` param being changed, at first load or later
-watchImmediate([search, cqp], () => {
+//  React to search params on load
+onMounted(() => handleSearchChange(true))
+
+// React to search params being changed
+watch([search, cqp], () => handleSearchChange())
+
+function handleSearchChange(force = false) {
   error.value = undefined
   // For extended, `search` is just `"cqp"` and the actual CQP is in `cqp`
   const [type, value] = splitFirst("|", store.search || "")
   if (type != "cqp" || value) return
 
   // If new query incoming, parse it and search
-  if (store.cqp != stringify(tokens.value)) {
+  if (force || store.cqp != stringify(tokens.value)) {
     try {
       tokens.value = parse<CqpQuery>(store.cqp)
       matomo.value?.trackEvent("Search", "Submit search", "Extended")
@@ -56,7 +60,7 @@ watchImmediate([search, cqp], () => {
       console.error(e)
     }
   }
-})
+}
 
 /** Handle clicking the Search button */
 function submit() {
