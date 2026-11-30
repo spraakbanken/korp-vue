@@ -9,7 +9,7 @@ const { locObj } = useLocale()
 const corpus = inject(injectionKeys.corpus)
 
 const href = computed(() => {
-  let id = corpus?.id
+  let id = corpus?.value?.id
   if (!settings.corpus_info_link || !id) return
   if (settings.parallel) id = id.split("-")[0]
   return locObj(settings.corpus_info_link.url_template).replace("%s", id)

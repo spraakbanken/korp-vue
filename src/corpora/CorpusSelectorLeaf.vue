@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useAuth } from "@/auth/useAuth"
-import { provide, ref } from "vue"
+import { computed, provide, ref } from "vue"
 import { useLocale } from "@/i18n/useLocale"
 import { useAppStore } from "@/store/useAppStore"
 import type { Corpus } from "@/core/config/corpusConfig.types"
@@ -16,7 +16,10 @@ const store = useAppStore()
 
 const CorpusInfo = injectComponent("CorpusInfo")
 
-provide(injectionKeys.corpus, props.corpus)
+provide(
+  injectionKeys.corpus,
+  computed(() => props.corpus),
+)
 
 // Track whether initial corpus selection is done
 const open = ref(false)

@@ -10,6 +10,7 @@ import type { Reader } from "./results/text/text"
 import type { StatisticsPostprocessor } from "./core/statistics/statistics.types"
 import type { Config } from "@/core/config"
 import type { Corpus } from "./core/config/corpusConfig.types"
+import type { ComputedRef } from "vue"
 
 /** Load a component which can be overridden by instance config. */
 export const injectComponent = (name: keyof typeof components) =>
@@ -21,6 +22,7 @@ const components = {
   CorpusInfo: () => import("@/corpora/info/CorpusInfo.vue"),
   FooterContent: () => import("@/page/FooterContent.vue"),
   HelpMenu: () => import("@/page/header/HelpMenu.vue"),
+  SidebarCorpusInfo: () => import("@/results/sidebar/SidebarCorpusInfo.vue"),
 }
 
 // Generate injection keys for components
@@ -31,7 +33,7 @@ export const componentInjectionKeys = mapValues(
 
 export const injectionKeys = {
   auth: Symbol() as InjectionKey<AuthModule>,
-  corpus: Symbol() as InjectionKey<Corpus>,
+  corpus: Symbol() as InjectionKey<ComputedRef<Corpus | undefined>>,
   hook: {
     /** Runs awaited in the end of the app initialization procedure */
     afterInit: Symbol() as InjectionKey<(vars: { settings: Config }) => Promise<void>>,

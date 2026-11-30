@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { corpusListing } from "@/core/corpora/corpusListing"
-import { useLocale } from "@/i18n/useLocale"
-import { computed, inject, useId } from "vue"
+import { computed, inject, provide, useId } from "vue"
 import KwicSidebarAttribute from "./KwicSidebarAttribute.vue"
-import { injectionKeys } from "@/injection"
+import { injectComponent, injectionKeys } from "@/injection"
 import { sortBy } from "lodash-es"
 import { isKwic, isKwicRowToken, type KwicToken } from "@/core/kwic/kwic"
 import { useDynamicTabs } from "../useDynamicTabs"
@@ -18,15 +17,18 @@ defineProps<{
   hideReadingMode?: boolean
 }>()
 
-const { locObj } = useLocale()
 const { createTab } = useDynamicTabs()
 const { t } = useI18n()
 const id = useId()
+
+const SidebarCorpusInfo = injectComponent("SidebarCorpusInfo")
 
 const selectedToken = inject(injectionKeys.selectedToken)
 const corpus = computed(() =>
   selectedToken?.value ? corpusListing.get(selectedToken.value.row.corpus) : undefined,
 )
+
+provide(injectionKeys.corpus, corpus)
 
 /** Whether a dependency tree visualization can be shown */
 const hasDeptree = computed(() => {
@@ -97,19 +99,16 @@ function openReadingMode() {
       class="position-absolute top-0 end-0 h-100 overflow-y-auto card"
     >
       <div class="card-body d-flex flex-column gap-3 flex-grow-0">
-        <header class="d-flex gap-2 justify-content-between">
-          <div>
-            <div class="text-muted small text-uppercase">{{ $t("corpus") }}</div>
-            <div>{{ locObj(corpus.title) }}</div>
-          </div>
-
-          <button
-            type="button"
-            class="btn-close"
-            :aria-label="$t('close')"
-            @click="selectedToken = undefined"
-          />
-        </header>
+        <SidebarCorpusInfo>
+          <template #close>
+            <button
+              type="button"
+              class="btn-close"
+              :aria-label="$t('close')"
+              @click="selectedToken = undefined"
+            />
+          </template>
+        </SidebarCorpusInfo>
 
         <button
           v-if="corpus.reading_mode && !hideReadingMode"
