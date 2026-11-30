@@ -3,7 +3,7 @@ import AutocompleteInput from "@/components/AutocompleteInput.vue"
 import { getLemgrams, type LemgramCount } from "@/core/backend/lexicons"
 import { corpusSelection } from "@/core/corpora/corpusListing"
 import { Lemgram } from "@/core/lemgram"
-import { debounceAsync } from "@/core/util"
+import { useDebounceFn } from "@vueuse/core"
 import { isEqual, memoize } from "lodash-es"
 import { ref, watch } from "vue"
 import { useI18n } from "vue-i18n"
@@ -66,7 +66,7 @@ const loadMemoized = memoize(
 )
 
 /** Load cached suggestions, debounced to reduce network load and visual disruption */
-const loadSuggestions = debounceAsync(loadMemoized, 500)
+const loadSuggestions = useDebounceFn(loadMemoized, 500)
 </script>
 
 <template>

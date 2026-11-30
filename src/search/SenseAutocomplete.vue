@@ -2,7 +2,7 @@
 import AutocompleteInput from "@/components/AutocompleteInput.vue"
 import { getSenses } from "@/core/backend/lexicons"
 import { Saldo } from "@/core/saldo"
-import { debounceAsync } from "@/core/util"
+import { useDebounceFn } from "@vueuse/core"
 import { compact, memoize } from "lodash-es"
 import { ref, watchEffect } from "vue"
 
@@ -31,7 +31,7 @@ watchEffect(() => {
 })
 
 // Debounce to reduce network load and visual disruption, memoize to reuse previous results
-const loadSuggestions = debounceAsync(
+const loadSuggestions = useDebounceFn(
   memoize(async (input: string) => {
     if (!input.trim()) return []
 
