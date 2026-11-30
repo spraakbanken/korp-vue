@@ -16,23 +16,6 @@ export function objectIntersection<T extends object>(objs: T[]): T {
 /** Merge a list of objects, like _.merge but return-typed */
 export const objectUnion = <T extends object>(objs: T[]): T => merge({}, ...objs) as T
 
-/** Provides a slot for an async function. */
-export class PromiseStarter<T = void> {
-  protected starter?: () => Promise<T>
-
-  onStart(starter: () => Promise<T>) {
-    if (this.starter) return
-    this.starter = starter
-  }
-
-  start() {
-    if (!this.starter) {
-      throw new Error("Missing starter")
-    }
-    return this.starter()
-  }
-}
-
 /** Truncate a string to a maximum length, adding an ellipsis if it was truncated. */
 export const truncateStr = (s: string, max: number) =>
   s.length > max ? s.slice(0, max - 1) + "…" : s

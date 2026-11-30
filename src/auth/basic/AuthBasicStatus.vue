@@ -17,7 +17,7 @@ const errorMessage = ref("")
 let dialog: ConfirmDialog | undefined
 
 // Show modal when login is requested from elsewhere in the app.
-attemptLogin.onStart(async () => void (await dialog?.reveal()))
+attemptLogin.start = async () => void (await dialog?.reveal())
 
 // Login form submit handler.
 async function send() {
