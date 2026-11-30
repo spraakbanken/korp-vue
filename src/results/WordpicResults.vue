@@ -5,7 +5,7 @@ import { useI18n } from "vue-i18n"
 import { useDynamicTabs } from "./useDynamicTabs"
 import { debounce } from "lodash-es"
 import { RelationsProxy } from "@/core/backend/proxy/RelationsProxy"
-import type { RelationsResponse, RelationsSort } from "@/core/backend/types/relations"
+import type { Relation, RelationsResponse, RelationsSort } from "@/core/backend/types/relations"
 import { formatWordOrLemgram, type MatchedRelation } from "@/core/wordpic"
 import WordpicRow from "./WordpicRow.vue"
 import HelpBadge from "@/components/HelpBadge.vue"
@@ -18,6 +18,8 @@ import { storeToRefs } from "pinia"
 import { useMatomo } from "vue3-matomo"
 import { useResult } from "./useResult"
 import ResultsDisplay from "./ResultsDisplay.vue"
+import { getWordPictureConfig } from "@/core/config/index.ts"
+import type { WordPictureDefItem } from "@/core/config/instanceConfig.types.ts"
 
 const LIMITS: readonly number[] = [15, 50, 100, 500, 1000]
 const UPDATE_DELAY_MS = 500
@@ -54,6 +56,29 @@ async function load() {
 }
 
 const { data, loadResult } = useResult(progress, load, proxy)
+
+const configSummary = computed(() => {
+  const config = getWordPictureConfig()
+
+  const label = (rel: WordPictureDefItem): string =>
+    rel.alt_label
+      ? t(`result.wordpic.description.relation.alt`, {
+          rel: t(`rel.${rel.rel.toLowerCase()}`),
+          alt: t(rel.alt_label),
+        })
+      : t(`rel.${rel.rel.toLowerCase()}`)
+
+  const out: Record<string, string[]> = {}
+  for (const posUpper in config) {
+    const tables = config[posUpper]
+    const posLabel = t(`pos.${posUpper.toLowerCase()}`)
+    out[posLabel] = tables.flatMap((table) =>
+      // Skip the placeholder column ("_")
+      table.filter((rel) => typeof rel != "string").map(label),
+    )
+  }
+  return out
+})
 
 // Start watching the active search query
 watchImmediate(activeSearch, () => loadResult())
@@ -202,7 +227,12 @@ watch(showPos, () =>
 
     <HelpBox class="font-body">
       <p>{{ $t("result.wordpic.description") }}</p>
-      <p class="mb-0">{{ $t("result.wordpic.description.result") }}</p>
+      <p>{{ $t("result.wordpic.description.result") }}</p>
+      <ul class="mb-0">
+        <li v-for="(rels, pos) in configSummary" :key="pos">
+              <strong>{{ pos }}</strong>: {{ rels.join(", ") }}
+        </li>
+      </ul>
     </HelpBox>
   </div>
 </template>

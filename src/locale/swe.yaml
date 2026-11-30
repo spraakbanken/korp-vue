@@ -317,7 +317,8 @@ result.trend.table.value: Värde
 
 result.wordpic: Ordbild
 result.wordpic.description: I ordbilden visas vilka ord som tenderar att förekomma i syntaktiska relationer med sökordet.
-result.wordpic.description.result: Vilka relationer som visas beror på sökordets ordklass. Varje lista innehåller ord som i det valda korpusmaterialet står i den givna relationen med sökordet.
+result.wordpic.description.result: Vilka relationer som visas beror på sökordets ordklass, enligt listan nedan. Varje lista innehåller ord som i det valda korpusmaterialet står i den givna relationen med sökordet.
+result.wordpic.description.relation.alt: "{rel} till {alt}"
 result.wordpic.limit: Antal rader
 result.wordpic.show_pos: Visa ordklasser
 result.wordpic.sort: Sortera på
