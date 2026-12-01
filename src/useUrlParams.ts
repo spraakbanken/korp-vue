@@ -4,6 +4,7 @@ import { useAppStore } from "./store/useAppStore"
 import settings, { getDefaultWithin } from "./core/config"
 import type { Store } from "./core/model/store"
 import { isEqual, mapKeys, pickBy } from "lodash-es"
+import { getAllCorporaInFolders } from "./core/corpora/corpora"
 
 export function useUrlParams() {
   const url = useUrlSearchParams<HashParams>("hash-params", {
@@ -26,7 +27,11 @@ export function useUrlParams() {
   }
 
   // Sync from URL to store
-  watchUrl("corpus", (value) => (value ? value.split(",") : []))
+  watchUrl("corpus", (value) => {
+    const ids = value ? value.split(",") : []
+    // Resolve any folder ids to the contained corpus ids
+    return ids.flatMap((id) => getAllCorporaInFolders(settings.folders, id))
+  })
   watchUrl("cqp")
   watchUrl("global_filter", (value) => (value ? JSON.parse(atob(value)) : {}))
   watchUrl("hpp", (value) => (value && parseInt(value)) || settings["hits_per_page_default"])

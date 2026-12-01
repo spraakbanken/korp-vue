@@ -3,11 +3,12 @@ import { corpusListing } from "@/core/corpora/corpusListing"
 import { useAppStore } from "@/store/useAppStore"
 import { ref } from "vue"
 import { partition } from "lodash-es"
-import { getDefaultCorpusSelection } from "@/core/config"
+import settings, { getDefaultCorpusSelection } from "@/core/config"
 import type { Corpus } from "@/core/config/corpusConfig.types"
 import { useAuth } from "@/auth/useAuth"
 import ModalDialog, { type ConfirmDialog } from "@/components/ModalDialog.vue"
 import { useI18n } from "vue-i18n"
+import { getAllCorporaInFolders } from "@/core/corpora/corpora"
 
 const emit = defineEmits<{
   (e: "resolve", ids: string[]): void
@@ -30,6 +31,8 @@ async function onDialogReady(dialogNew: ConfirmDialog) {
 async function validateCorpusSelection(ids: string[], skipLogin = false): Promise<string[]> {
   const isDenied = (corpus?: Corpus) =>
     corpus?.protected && !auth.hasCredential(corpus.id.toUpperCase())
+
+  ids = ids.flatMap((id) => getAllCorporaInFolders(settings.folders, id))
 
   // If no id is given, use default
   if (!ids.length) {
