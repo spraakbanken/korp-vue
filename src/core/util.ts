@@ -27,8 +27,12 @@ export function toBase64(str: string) {
   return btoa(chars.join(""))
 }
 
-/** Create a random string of around 11 chars in the [0-9a-z] range. */
-export const randomString = () => Math.random().toString(36).slice(2)
+/** Create a random string of 8 chars in the [0-9a-z] range. */
+export const randomString = () => {
+  let out = ""
+  while (out.length < 8) out += Math.random().toString(36).slice(2)
+  return out.slice(0, 8)
+}
 
 /**
  * Represent a number with superscript characters like "⁴²".
@@ -36,7 +40,7 @@ export const randomString = () => Math.random().toString(36).slice(2)
  * @returns A string of superscript numbers.
  */
 export function numberToSuperscript(number: string | number): string {
-  return [...String(number)].map((n) => "⁰¹²³⁴⁵⁶⁷⁸⁹"[Number(n)]).join("")
+  return [...String(number)].map((n) => "⁰¹²³⁴⁵⁶⁷⁸⁹"[parseInt(n)]).join("")
 }
 
 /** Creates a simple HTML snippet for a key-value pair list */
