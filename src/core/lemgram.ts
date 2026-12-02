@@ -6,7 +6,7 @@ import { numberToSuperscript } from "./util"
  * Read about lemgrams at https://sprakbanken.se/faq/vad-ar-ett-lemgram
  */
 export class Lemgram {
-  static regexp = /((\w+)--)?(.*?)\.\.(\w+)\.(\d+)(:\d+)?$/
+  static regexp = /((\w+)--)?(.*?)\.\.(\w+)\.(\d+)(:(\d+))?$/
 
   constructor(
     readonly id: string,
@@ -21,7 +21,7 @@ export class Lemgram {
   static parse(id: string): Lemgram | undefined {
     const match = id?.trim().match(Lemgram.regexp)
     if (!match) return
-    const [, , morphology, form, pos, index, start] = match
+    const [, , morphology, form, pos, index, , start] = match
     return new Lemgram(
       id,
       form!.replace(/_/g, " "),

@@ -6,7 +6,7 @@ import { numberToSuperscript } from "./util"
  * Read about the SALDO lexicon resource at https://sprakbanken.se/en/resources/saldo
  */
 export class Saldo {
-  static regexp = /(.*?)\.\.(\d\d?)(:\d+)?$/
+  static regexp = /(.*?)\.\.(\d\d?)(:(\d+))?$/
 
   constructor(
     readonly id: string,
@@ -19,8 +19,13 @@ export class Saldo {
   static parse(id: string): Saldo | undefined {
     const match = id?.trim().match(Saldo.regexp)
     if (!match) return
-    const [, form, index] = match
-    return new Saldo(id, form!.replace(/_/g, " "), parseInt(index!))
+    const [, form, index, , start] = match
+    return new Saldo(
+      id,
+      form!.replace(/_/g, " "),
+      parseInt(index!),
+      start ? parseInt(start) : undefined,
+    )
   }
 
   /** Render a SALDO string as pretty HTML. */
