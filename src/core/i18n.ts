@@ -29,12 +29,12 @@ export function locObj(map?: LangString, lang = _lang): string {
  */
 export function formatFrequency(absrel: AbsRelSeq, statsRelative: boolean, lang = _lang) {
   const [absolute, relative] = absrel
-  return statsRelative ? formatDecimals(relative, 1) : absolute.toLocaleString(lang)
+  return statsRelative ? formatDecimals(relative, 1, lang) : absolute.toLocaleString(lang)
 }
 
 /** Format a number with a given number of decimal places */
-export function formatDecimals(x: number | string, fractionDigits: number) {
-  return Number(x).toLocaleString(getLang(), {
+export function formatDecimals(x: number | string, fractionDigits: number, lang = _lang) {
+  return Number(x).toLocaleString(lang, {
     minimumFractionDigits: fractionDigits,
     maximumFractionDigits: fractionDigits,
   })
