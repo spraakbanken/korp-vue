@@ -21,6 +21,7 @@ Versioning follows a `MAJOR`.`MINOR`.`PATCH` pattern, where:
 
 - Clean link to default mode (not `?mode=default`)
 - Extended search for wildcard token is not triggered from deep link [#125](https://github.com/spraakbanken/korp-vue/issues/125)
+- Use natural sorting for filter values etc [#126](https://github.com/spraakbanken/korp-vue/issues/126)
 - Simple search lemgram autocomplete ignores corpus selection change [#129](https://github.com/spraakbanken/korp-vue/issues/129)
 - Trend graph tooltip not showing [#131](https://github.com/spraakbanken/korp-vue/issues/131)
 - The "Select all" button in the corpus selector selects hidden (parallel) corpora [#132](https://github.com/spraakbanken/korp-vue/issues/132)

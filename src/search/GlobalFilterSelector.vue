@@ -20,7 +20,7 @@ const selectionLocal = ref<string[]>(model.value)
 // Sort options by name, then by hits (any or none), then by selection
 const optionsSorted = computed(() =>
   sortBy(
-    [...props.options].sort(compareLabels((option) => option[0])),
+    [...props.options],
     (option) => option[1] == 0,
     (option) => !model.value.includes(option[0]),
   ),

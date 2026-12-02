@@ -50,5 +50,7 @@ export const percentage = (value: unknown) =>
 
 /** Creates a comparator for sorting items by a given labeling function */
 export function compareLabels<T>(getLabel: (item: T) => string = (x) => String(x)) {
-  return (a: T, b: T) => getLabel(a).localeCompare(getLabel(b), getLang())
+  // Use natural sort order (2 before 10 etc)
+  const collator = new Intl.Collator(getLang(), { numeric: true })
+  return (a: T, b: T) => collator.compare(getLabel(a), getLabel(b))
 }
