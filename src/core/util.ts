@@ -20,14 +20,11 @@ export const objectUnion = <T extends object>(objs: T[]): T => merge({}, ...objs
 export const truncateStr = (s: string, max: number) =>
   s.length > max ? s.slice(0, max - 1) + "…" : s
 
-/** Unicode-tolerant Base64 encoding, copied from https://stackoverflow.com/a/43271130 */
+/** Unicode-tolerant Base64 encoding */
 export function toBase64(str: string) {
-  const binary: string[] = []
-  const bytes = new Uint8Array(new TextEncoder().encode(str))
-  for (let i = 0; i < bytes.byteLength; i++) {
-    binary.push(String.fromCharCode(bytes[i]))
-  }
-  return window.btoa(binary.join(""))
+  const bytes = [...new TextEncoder().encode(str)]
+  const chars = bytes.map((b) => String.fromCodePoint(b))
+  return btoa(chars.join(""))
 }
 
 /** Create a random string of around 11 chars in the [0-9a-z] range. */
