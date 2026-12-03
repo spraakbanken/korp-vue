@@ -87,7 +87,7 @@ export class WordPicture {
       // Skip relations that are not configured
       if (!this.config[matchpos]) continue
       // Store items by category
-      const id = this.getColumnId(matchpos, rel, reverse)
+      const id = WordPicture.getColumnId(matchpos, rel, reverse)
       this.items[id] ??= []
       this.items[id].push(item)
       // Store distinct section headings
@@ -105,7 +105,7 @@ export class WordPicture {
         for (const col of config) {
           if (col == "_") bin = columnsAfter
           else {
-            const id = this.getColumnId(heading.pos, col.rel, !!col.field_reverse)
+            const id = WordPicture.getColumnId(heading.pos, col.rel, !!col.field_reverse)
             const rows = this.items[id] || []
             bin.push({ config: col, rel: col.rel, rows })
           }
@@ -123,7 +123,7 @@ export class WordPicture {
   }
 
   /** Get a string for the params that identify a word picture column */
-  getColumnId = (pos: string, rel: string, reverse: boolean) =>
+  static getColumnId = (pos: string, rel: string, reverse: boolean) =>
     `${pos}${reverse ? "+" : "-"}${rel}`;
 
   /** Create listing of full data, suitable for CSV export. */
