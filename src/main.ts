@@ -50,3 +50,8 @@ async function setup() {
 }
 
 setup()
+
+// Expose controls to console when developing
+if (import.meta.env.DEV && typeof window != "undefined") {
+  import("@/core/debug")
+}

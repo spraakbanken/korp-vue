@@ -16,9 +16,6 @@ export type Config = InstanceConfig & CorpusConfig
 const settings: Config = {} as Config
 export default settings
 
-// Expose to browser console when developing
-if (import.meta.env.DEV) window.settings = settings
-
 /**
  * Sets defaults, validates and normalizes some settings.
  */

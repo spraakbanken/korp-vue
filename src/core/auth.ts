@@ -21,8 +21,4 @@ export let auth: AuthModule
 export function setAuth(service: AuthModule) {
   if (auth) throw new Error("Cannot reset global auth")
   auth = service
-
-  if (import.meta.env.DEV) {
-    window.auth = auth
-  }
 }

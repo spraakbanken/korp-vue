@@ -11,9 +11,4 @@ export function setCorpusListing(cl: CorpusSet): void {
   if (corpusListing) return
   corpusListing = cl
   corpusSelection = cl.pick([])
-
-  if (import.meta.env.DEV) {
-    window.corpusListing = corpusListing
-    window.corpusSelection = corpusSelection
-  }
 }
