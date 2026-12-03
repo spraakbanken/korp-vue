@@ -1,9 +1,9 @@
 import { createApp } from "vue"
 import { createPinia } from "pinia"
 import createInstancePlugin from "@instance/plugin"
-import settings from "@/core/config"
+import appSettings from "@instance/settings"
+import settings, { resolveInstanceConfig } from "@/core/config"
 import setupI18n from "@/i18n/plugin"
-import { getInstanceConfig } from "@/core/config/instanceConfig"
 import App from "@/App.vue"
 import "@/assets/styles.scss"
 import "@fontsource-variable/jost"
@@ -23,12 +23,11 @@ async function setup() {
   // Dynamic import of Fontawesome for code-splitting
   import("./fontawesome").then(({ default: fontawesome }) => app.use(fontawesome))
 
-  // Load instance settings and merge into global settings
-  const instanceConfig = getInstanceConfig()
-  Object.assign(settings, instanceConfig)
+  // Merge instance settings into global settings
+  Object.assign(settings, resolveInstanceConfig(appSettings))
 
   // Set up i18n plugin and use the t() function (look up a given key in the current language)
-  const lang = hash.get("lang") || instanceConfig["default_language"]
+  const lang = hash.get("lang") || settings["default_language"]
   const i18n = await setupI18n(lang)
   const t = (key: string) => i18n.global.t(key)
   app.use(i18n)
