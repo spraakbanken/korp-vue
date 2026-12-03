@@ -29,10 +29,10 @@ export type CorpusConfigRaw = {
 
 export type CorpusRaw = {
   /** Attributes to use in global filters */
-  attribute_filters: string[]
+  attribute_filters?: string[]
   context: Labeled[]
   deptree?: DeptreeConfig
-  description: LangString
+  description?: LangString
   hide?: boolean
   id: string
   /** Must be present in parallel corpus */
@@ -40,7 +40,7 @@ export type CorpusRaw = {
   linked_to?: string[]
   pivot?: boolean
   pos_attributes: string[]
-  struct_attributes: string[]
+  struct_attributes?: string[]
   custom_attributes?: string[]
   reading_mode?: boolean | ReadingModeConfig
   title: LangString

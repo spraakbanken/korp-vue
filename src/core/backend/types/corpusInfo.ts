@@ -5,16 +5,16 @@ export type CorpusInfoParams = {
 }
 
 export type CorpusInfoResponse = {
-  corpora: Record<string, CorpusInfo>
+  corpora: Record<string, CorpusInfoRaw>
   total_sentences: number
   total_size: number
 }
 
-export type CorpusInfo = {
+export type CorpusInfoRaw = {
   /** Lists of attribute names present in the corpus. */
   attrs: CorpusInfoAttrs
   /** Miscellaneous information about the corpus given by Corpus Workbench, including any key-value pairs from the corresponding .info file. */
-  info: CorpusInfoInfo
+  info: CorpusInfo
 }
 
 export type CorpusInfoAttrs = {
@@ -26,7 +26,7 @@ export type CorpusInfoAttrs = {
   a: string[]
 }
 
-export type CorpusInfoInfo = {
+export type CorpusInfo = {
   Name?: string
   Size?: `${number}`
   Charset?: string

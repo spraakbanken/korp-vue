@@ -1,3 +1,7 @@
-const params = new URLSearchParams(location.search)
-const currentMode = params.get("mode") || "default"
+const currentMode = (() => {
+  if (typeof window == "undefined") return "default"
+  const params = new URLSearchParams(location.search)
+  return params.get("mode") || "default"
+})()
+
 export default currentMode

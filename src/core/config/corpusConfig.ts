@@ -10,8 +10,8 @@ import type {
   CorpusRaw,
   CustomAttribute,
 } from "./corpusConfigRaw.types"
-import type { Labeled } from "../model/locale"
 
+/** The part of internal corpus config that comes from processing the info response. */
 type InfoData = Record<string, Pick<Corpus, "info" | "private_struct_attributes">>
 
 export async function loadCorpusConfig(settings: InstanceConfig) {
@@ -53,10 +53,6 @@ export function transformConfig(config: CorpusConfigRaw, infos: InfoData): Corpu
   // take the backend configuration format for attributes and expand it
   // TODO the internal representation should be changed to a new, more compact one.
   function transformCorpus(corpus: CorpusRaw): Corpus {
-    if (corpus.title == undefined) {
-      corpus.title = corpus.id
-    }
-
     function transformAttributes2<T extends Attribute | CustomAttribute>(
       attrsKey: keyof CorpusConfigRaw["attributes"],
     ): [Record<string, T>, string[]] {
@@ -78,36 +74,25 @@ export function transformConfig(config: CorpusConfigRaw, infos: InfoData): Corpu
 
     return {
       ...omit(corpus, "pos_attributes", "limited_access"),
+      ...infos[corpus.id],
       attributes,
       struct_attributes,
       custom_attributes,
       _attributes_order,
       _struct_attributes_order,
       _custom_attributes_order,
-      context: contextWithinFix(corpus["context"]),
-      within: contextWithinFix(corpus["within"]),
-      info: infos[corpus.id].info,
-      private_struct_attributes: infos[corpus.id].private_struct_attributes,
-      protected: infos[corpus.id]?.info.Protected === "true",
+      // TODO Use original structure (sorted, with labels) instead of converting
+      context: Object.fromEntries(corpus.context.map((elem) => [elem.value, elem.value])),
+      within: Object.fromEntries(corpus.within.map((elem) => [elem.value, elem.value])),
+      protected: infos[corpus.id].info.Protected === "true",
     }
   }
 
-  // TODO use the new format instead
-  // remake the new format of witihns and contex to the old
-  function contextWithinFix(list: Labeled[]) {
-    // sort the list so that sentence is before paragraph
-    const sortingArr = ["sentence", "paragraph", "text", "1 sentence", "1 paragraph", "1 text"]
-    list.sort((a, b) => sortingArr.indexOf(a.value) - sortingArr.indexOf(b.value))
-    return Object.fromEntries(list.map((elem) => [elem.value, elem.value]))
-  }
-
-  const modes = config.modes.map((mode) => ({ ...mode, selected: mode.mode == currentMode }))
-
   return {
-    folders: {},
+    folders: {}, // Default to empty
     ...omit(config, "pos_attributes", "corpora"),
     corpora: mapValues(config.corpora, transformCorpus),
-    modes,
-    mode: modes.find((mode) => mode.selected)!,
+    modes: config.modes,
+    mode: config.modes.find((mode) => mode.mode == currentMode)!,
   }
 }
