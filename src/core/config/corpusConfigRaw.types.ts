@@ -62,6 +62,12 @@ export type Folder = {
 }
 
 export type Attribute = {
+  /**
+   * List of allowed values, as either:
+   * - a list of string values
+   * - an object mapping values to plain strings
+   * - an object mapping values to translation keys to be looked up in the `translation` property
+   */
   dataset?: Record<string, string> | string[]
   display_type?: "hidden"
   escape?: boolean

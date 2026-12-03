@@ -7,18 +7,13 @@ import type { LangString, LocMap } from "../model/locale"
 import { regescape } from "../util"
 
 /** Get the dataset options of an attribute. */
-export function getDatasetOptions(
-  attribute: Attribute,
-  sort = true,
-  lang?: string,
-): [string, string][] {
+export function getDatasetOptions(attribute: Attribute, lang?: string): [string, string][] {
   const dataset = attribute.dataset ?? []
   const translation = attribute.translation || {}
-  // The `dataset` can be either an array of values or an object mapping values to translation keys
   const options: [string, string][] = Array.isArray(dataset)
-    ? dataset.map((item) => [item, locObj(translation[item], lang)])
-    : Object.entries(dataset).map(([k, v]) => [k, locObj(translation[v], lang)])
-  return sort ? options.sort(compareLabels((option) => option[1])) : options
+    ? dataset.map((item) => [item, locObj(translation[item], lang) || item])
+    : Object.entries(dataset).map(([k, v]) => [k, locObj(translation[v], lang) || v])
+  return options.sort(compareLabels((option) => option[1]))
 }
 
 export function createAttrCondition(attr: Attribute, val = ""): Condition {
