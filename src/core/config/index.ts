@@ -82,13 +82,13 @@ export const getDefaultCorpusSelection = (): string[] =>
 
 /** Identify deptree attribute names */
 export function getDeptreeAttrMapping(corpus: Corpus): DeptreeAttrMap {
-  const defaultMapping: DeptreeAttrMap = {
+  return {
     ref: "ref",
     pos: "pos",
     head: "dephead",
     rel: "deprel",
+    ...corpus.deptree?.attrs,
   }
-  return { ...defaultMapping, ...corpus.deptree?.attrs }
 }
 
 /** Convert Word picture config to use abbreviations for POS and relation, to match the data. */
