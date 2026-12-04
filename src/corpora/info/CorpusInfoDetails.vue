@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { inject } from "vue"
 import { injectionKeys } from "@/injection"
+import { getSizeInfo } from "@/core/corpora/corpora"
 
 const corpus = inject(injectionKeys.corpus)
+
+const sizeInfo = corpus?.value ? getSizeInfo(corpus.value) : []
 </script>
 
 <template>
@@ -14,14 +17,22 @@ const corpus = inject(injectionKeys.corpus)
           <code>{{ corpus.id }}</code>
         </td>
       </tr>
-      <tr v-if="corpus.info.Size">
-        <th>{{ $t("corpus.info.size") }}</th>
-        <td class="ps-2 text-end">{{ $n(parseInt(corpus.info.Size)) }}</td>
-      </tr>
-      <tr v-if="corpus.info.Sentences">
-        <th>{{ $t("corpus.info.sentences") }}</th>
-        <td class="ps-2 text-end">{{ $n(parseInt(corpus.info.Sentences)) }}</td>
-      </tr>
+      <template v-for="item in sizeInfo" :key="item.lang">
+        <tr>
+          <th>
+            {{ $t("corpus.info.size") }}
+            <template v-if="sizeInfo.length > 1">({{ $t(`lang.${item.lang}`) }})</template>
+          </th>
+          <td class="ps-2 text-end">{{ $n(item.tokens) }}</td>
+        </tr>
+        <tr>
+          <th>
+            {{ $t("corpus.info.sentences") }}
+            <template v-if="sizeInfo.length > 1">({{ $t(`lang.${item.lang}`) }})</template>
+          </th>
+          <td class="ps-2 text-end">{{ $n(item.sentences) }}</td>
+        </tr>
+      </template>
       <tr v-if="corpus.info.FirstDate && corpus.info.LastDate">
         <th>{{ $t("corpus.info.timespan") }}</th>
         <td class="ps-2 text-end">
