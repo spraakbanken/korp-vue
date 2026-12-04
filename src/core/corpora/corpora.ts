@@ -108,25 +108,10 @@ export const initCorpusStructure = (allCorpora: Corpus[]): ChooserFolderRoot => 
   }
 }
 
-/**
- * Traverse entire tree to find list of all selected corpora
- */
-export const getAllSelected = (folder: ChooserFolder) => {
-  return getCorpora(folder, (corpus) => !!corpus.selected)
-}
-
-export const getAllCorpora = (folder: ChooserFolder): string[] => {
-  return getCorpora(folder)
-}
-
-function getCorpora(
-  folder: ChooserFolder,
-  corpusConstraint: (corpus: Corpus) => boolean = () => true,
-): string[] {
-  const subIds: string[] = folder.subFolders.flatMap((folder) =>
-    getCorpora(folder, corpusConstraint),
-  )
-  const hereIds = folder.corpora.filter(corpusConstraint).map((corpus) => corpus.id)
+/** Get all corpora from folder and subfolders */
+export function getCorpora(folder: ChooserFolder): string[] {
+  const subIds: string[] = folder.subFolders.flatMap((folder) => getCorpora(folder))
+  const hereIds = folder.corpora.map((corpus) => corpus.id)
   return [...subIds, ...hereIds]
 }
 
@@ -175,7 +160,7 @@ export const getAllCorporaInFolders = (
  * figures out if a folder is limited, which it is
  * if the user does not have access to any corpora in it.
  *
- * userHasAccess differs from limited_access, since we might
+ * userHasAccess differs from protected, since we might
  * want to show that a corpus is restricted AND unlock it for a user
  */
 export const updateLimitedAccess = (node: ChooserFolder, credentials: string[] = []): boolean => {
@@ -224,34 +209,11 @@ export const recalcFolderStatus = (folder: ChooserFolder): void => {
 function getFolderSelectStatus(
   folder: Pick<ChooserFolderSub, "subFolders" | "corpora">,
 ): "none" | "some" | "all" {
-  let selected: "none" | "some" | "all" = "none"
-  let nothingFound = false
-  for (const subFolder of folder.subFolders) {
-    if (subFolder.selected == "some") {
-      selected = "some"
-      nothingFound = true
-      break
-    } else if (subFolder.selected == "none") {
-      nothingFound = true
-    } else {
-      selected = "some"
-    }
-  }
-
-  for (const corpus of folder.corpora) {
-    if (corpus.selected) {
-      selected = "some"
-    } else {
-      nothingFound = true
-    }
-  }
-
-  // if all folders or corpora were selected, upgrade to "all"
-  if (!nothingFound) {
-    selected = selected == "some" ? "all" : selected
-  }
-
-  return selected
+  const items = [...folder.subFolders, ...folder.corpora]
+  const selected = items.filter((item) => item.selected && item.selected != "none")
+  if (!selected.length) return "none"
+  if (selected.length == items.length) return "all"
+  return "some"
 }
 
 /** Get token/sentence info for a corpus. */

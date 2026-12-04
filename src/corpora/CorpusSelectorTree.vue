@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { getAllCorpora, type ChooserFolder, type ChooserFolderSub } from "@/core/corpora/corpora"
+import { getCorpora, type ChooserFolder, type ChooserFolderSub } from "@/core/corpora/corpora"
 import { useAuth } from "@/auth/useAuth"
 import { watch } from "vue"
 import { useLocale } from "@/i18n/useLocale"
@@ -37,7 +37,7 @@ function updateCheckboxes() {
   // Folders first
   props.node.subFolders.forEach((folder) => {
     // 1. get the list of all corpora for each subfolder
-    const corporaIds = getAllCorpora(folder)
+    const corporaIds = getCorpora(folder)
     // 2. check the status of each corpora in the app store for each folder
     const selectedCorporaIds = corporaIds.filter((corpusId) => store.corpus.includes(corpusId))
     if (corporaIds.length === selectedCorporaIds.length) {
@@ -57,7 +57,7 @@ function updateCheckboxes() {
 }
 
 function toggleFolderSelection(folder: ChooserFolderSub, exclusive: boolean) {
-  const corporaIds = getAllCorpora(folder)
+  const corporaIds = getCorpora(folder)
   if (exclusive) {
     store.corpus = corporaIds
   } else {
