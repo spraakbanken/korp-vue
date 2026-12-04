@@ -32,10 +32,6 @@ export class CorpusSet {
 
   constructor(public corpora: Corpus[] = []) {}
 
-  clone(): CorpusSet {
-    return this.pick(this.getIds())
-  }
-
   get(key: string): Corpus {
     const corpus = this.corpora.find((corpus) => corpus.id == key.toLowerCase())
     if (!corpus) throw new Error(`No corpus with id ${key}`)
@@ -209,25 +205,12 @@ export class CorpusSet {
 
   getCommonWithins(): Record<string, string> {
     // only return withins that are available in every corpus
-    const allWithins = this.map((corp) => corp.within)
-    const withins = allWithins.reduce(
-      (acc, curr) => {
-        for (const key in acc) {
-          if (!curr[key]) {
-            delete acc[key]
-          }
-        }
-        return acc
-      },
-      pickBy(allWithins[0], (val, within) => {
-        // ignore withins that start with numbers, such as "5 sentence"
-        return !within.match(/^[0-9]/)
-      }),
-    )
-    if (isEmpty(withins)) {
-      return { sentence: "sentence" }
-    }
-    return withins
+    const common = objectIntersection(this.map((corpus) => corpus.within))
+    // Skip withins that start with numbers, such as "5 sentence"
+    for (const key in common) if (key.match(/^[0-9]/)) delete common[key]
+    // Fall back to sentence
+    if (!Object.keys(common).length) return { sentence: "sentence" }
+    return common
   }
 
   buildShowParams() {
@@ -351,8 +334,7 @@ export class CorpusSet {
 
   /** Get list of morphology ids used by the corpora. */
   getMorphologies(): string[] {
-    const morphologies = this.map((corpus) => (corpus.morphology || "").split("|")).flat()
-    return uniq(compact(morphologies))
+    return uniq(compact(this.corpora.flatMap((corpus) => corpus.morphology?.split("|") || [])))
   }
 
   // update attributes so that we don't need to check them multiple times
