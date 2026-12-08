@@ -26,6 +26,7 @@ Versioning follows a `MAJOR`.`MINOR`.`PATCH` pattern, where:
 - Trend graph tooltip not showing [#131](https://github.com/spraakbanken/korp-vue/issues/131)
 - The "Select all" button in the corpus selector selects hidden (parallel) corpora [#132](https://github.com/spraakbanken/korp-vue/issues/132)
 - Corpus folder ID is not resolved [#134](https://github.com/spraakbanken/korp-vue/issues/134)
+- Trend graph zoom endpoints offset by local timezone
 
 ## 10.1.0 (2026-11-10)
 
