@@ -52,7 +52,7 @@ export class FrequenciesTimeEndpoint extends EndpointBase<
       corpora: corpusSet.getIds(true),
       cqp: [expandCqp(cqp)],
       default_within: defaultWithin,
-      date_from: dateToString((dateStartOf(from, level))),
+      date_from: dateToString(dateStartOf(from, level)),
       date_to: dateToString(dateEndOf(to, level)),
       granularity: level,
       include_per_corpus: false,
