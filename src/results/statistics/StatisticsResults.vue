@@ -2,6 +2,7 @@
 import {
   FrequenciesEndpoint,
   NoSupportedCorporaError,
+  type FrequenciesParams,
 } from "@/core/backend/endpoints/FrequenciesEndpoint.ts"
 import { createStatisticsCsv, getRowCqp } from "@/core/statistics/statistics"
 import {
@@ -39,6 +40,7 @@ import { useResult } from "../useResult"
 import ResultsDisplay from "../ResultsDisplay.vue"
 import { injectionKeys } from "@/injection"
 import { stringifyValues } from "@/core/corpora/attribute"
+import { typeAsCqp, type TypedQuery } from "@/core/search/query"
 
 const UPDATE_DELAY_MS = 500
 
@@ -53,7 +55,6 @@ const { getStringifier, getListStringifier } = useStringifiers()
 const matomo = useMatomo()
 
 const postprocess = inject(injectionKeys.hook.statisticsPostprocess, undefined)
-const cqp = computed(() => activeSearch.value?.cqp || "[]")
 const isLimited = ref(false)
 const unsupportedRatio = ref(0)
 const unsupportedAttributes = ref<AttributeOption[]>([])
@@ -96,10 +97,16 @@ async function load() {
     throw new Error(t("result.statistics.parallel_query_not_supported"))
   }
 
-  const counts = await endpoint.stream(
-    { attrs, cqp: cqp.value, defaultWithin: withinSearched, ignoreCase },
-    (percent) => (progress.value = percent),
-  )
+  const { language, query } = activeSearch.value
+  const params: FrequenciesParams = {
+    attrs,
+    query,
+    language,
+    defaultWithin: withinSearched,
+    ignoreCase,
+  }
+
+  const counts = await endpoint.stream(params, (percent) => (progress.value = percent))
 
   // Prepend a row with the totals
   const totalRow: TotalRow = {
@@ -147,11 +154,11 @@ const onOptionsChange = debounce(() => loadResult(true), UPDATE_DELAY_MS)
 /** Open a dynamic subsearch tab when clicking a frequency value */
 function onClickValue(corpusIds: string[], subcqp?: string) {
   // Reuse the main query and add a subquery for the selected row (unless it's the totals row)
-  const cqps = [cqp.value]
-  if (subcqp) cqps.push(subcqp)
+  const queries: TypedQuery[] = [activeSearch.value!]
+  if (subcqp) queries.push(typeAsCqp(subcqp))
 
   const within = endpoint.getParams()?.default_within
-  const task = new ExampleTask(corpusIds, cqps, within)
+  const task = new ExampleTask(corpusIds, queries, within)
   createTab(() => t("result.kwic"), task)
   matomo.value?.trackEvent("Statistics", "Subsearch")
 }
@@ -161,7 +168,7 @@ function openTrendTab() {
   const showTotal = rowsSelected.value.some(isTotalRow)
 
   const task = new TrendTask(
-    cqp.value,
+    activeSearch.value!,
     subqueries,
     showTotal,
     activeSearch.value!.corpora,
@@ -173,7 +180,7 @@ function openTrendTab() {
 function openMapTab(attribute: MapAttributeOption, relative: boolean) {
   const subqueries = Object.fromEntries(getSubqueries())
   const task = new MapTask(
-    cqp.value,
+    activeSearch.value!,
     subqueries,
     attribute.name,
     attribute.corpora,

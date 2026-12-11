@@ -85,7 +85,7 @@ function removeSearchLocal(search: SavedSearch) {
           class="form-select"
           :disabled="!searches.length"
         >
-          <option v-for="query in searches" :key="query.corpora + query.cqp" :value="query">
+          <option v-for="query in searches" :key="JSON.stringify(query)" :value="query">
             {{ query.label }}
           </option>
         </select>
@@ -113,7 +113,7 @@ function removeSearchLocal(search: SavedSearch) {
           class="form-select"
           :disabled="!searches.length"
         >
-          <option v-for="query in searches" :key="query.corpora + query.cqp" :value="query">
+          <option v-for="query in searches" :key="JSON.stringify(query)" :value="query">
             {{ query.label }}
           </option>
         </select>

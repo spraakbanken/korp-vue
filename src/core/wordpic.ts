@@ -6,6 +6,7 @@ import { isCqpToken, type CqpQuery } from "./cqp/cqp.types"
 import { parse } from "./cqp/cqp"
 import { regescape, unregescape } from "./util"
 import type { RelationRow, TermType } from "./backend/korp-api"
+import type { TypedQuery } from "./search/query"
 
 export type WordQuery = {
   type: TermType
@@ -54,10 +55,12 @@ export type MatchedRelation = RelationRow & {
 export const MEASURES = ["freq", "freq_relative", "mi", "rmi"] as const
 
 /** Parse and check if a query can be used for word picture. */
-export function parseWordQuery(cqp: string): WordQuery {
+export function parseWordQuery({ language, query }: TypedQuery): WordQuery {
+  if (language != "cqp") throw new RelationsParseError("Only CQP queries are supported")
+
   let tokens: CqpQuery
   try {
-    tokens = parse<CqpQuery>(cqp)
+    tokens = parse<CqpQuery>(query)
   } catch (error) {
     throw new RelationsParseError(String(error))
   }

@@ -5,8 +5,18 @@ import { useLocalStorage } from "@vueuse/core"
 export function useSearchStorage() {
   const searches = useLocalStorage<SavedSearch[]>(`korp.search_storage.${currentMode}`, [])
 
-  function saveSearch(cqp: string, label: string, corpora: string[]) {
-    searches.value.unshift({ cqp, label, corpora })
+  // Migrate old searches with the `cqp` key
+  // TODO Added in Dec 2026, remove after 6 months?
+  for (const search of searches.value) {
+    if ("cqp" in search) {
+      search.language = "cqp"
+      search.query = search.cqp as string
+      // TODO delete search.cqp
+    }
+  }
+
+  function saveSearch(language: string, query: string, label: string, corpora: string[]) {
+    searches.value.unshift({ label, language, query, corpora })
   }
 
   function removeSearch(search: SavedSearch) {

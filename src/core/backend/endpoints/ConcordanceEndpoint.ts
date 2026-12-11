@@ -3,10 +3,11 @@ import { corpusListing } from "@/core/corpora/corpusListing"
 import type { ConcordanceResponse, KwicRow } from "../korp-api"
 import { EndpointBase } from "./EndpointBase"
 import type { Store } from "@/core/model/store"
+import { buildQueryParams, type TypedQuery } from "@/core/search/query"
 
 export type ConcordanceParams = {
   corpora: string[]
-  cqp: string[]
+  queries: TypedQuery[]
   defaultWithin?: string
   display?: "kwic" | "context" | "text"
   freeOrder?: boolean
@@ -40,7 +41,7 @@ export class ConcordanceEndpoint extends EndpointBase<
   processParams(params: ConcordanceParams) {
     const {
       corpora,
-      cqp,
+      queries,
       defaultWithin = getDefaultWithin(),
       display,
       freeOrder,
@@ -56,9 +57,9 @@ export class ConcordanceEndpoint extends EndpointBase<
 
     return Promise.resolve({
       corpora,
-      cqp,
+      ...buildQueryParams(queries),
       default_within: defaultWithin,
-      expand_prequeries: cqp.length > 1 ? false : undefined,
+      expand_prequeries: queries.length > 1 ? false : undefined,
       within: cl.getWithinParam(defaultWithin),
       ...cl.getContextParams(display),
       ...cl.buildConcordanceAttributeParams(display == "text"),

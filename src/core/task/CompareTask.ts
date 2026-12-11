@@ -1,4 +1,4 @@
-import { partition, pick } from "lodash-es"
+import { mapKeys, partition, pick } from "lodash-es"
 import type { Attribute } from "../config/corpusConfigRaw.types"
 import { corpusListing } from "../corpora/corpusListing"
 import { CorpusSet } from "../corpora/CorpusSet"
@@ -8,10 +8,12 @@ import settings from "../config"
 import { backendStream } from "../backend/client"
 import type { LogLikelihoodRow } from "../backend/korp-api"
 import { getCqp, valuesByToken } from "../statistics/statistics"
+import { buildQueryParams, typeAsCqp } from "@/core/search/query"
 
 export type SavedSearch = {
   label: string
-  cqp: string
+  language: string
+  query: string
   corpora: string[]
 }
 
@@ -56,9 +58,9 @@ export class CompareTask extends TaskBase<CompareResult> {
       group_by: reducePos,
       group_by_struct: reduceStruct,
       set1_corpora: corpora1,
-      set1_cqp: this.cmp1.cqp,
+      ...mapKeys(buildQueryParams([this.cmp1]), (_, key) => `set1_${key}`),
       set2_corpora: corpora2,
-      set2_cqp: this.cmp2.cqp,
+      ...mapKeys(buildQueryParams([this.cmp2]), (_, key) => `set2_${key}`),
       max_results: 1000,
       max_values_per_set: rankedReduce,
       split,
@@ -74,9 +76,9 @@ export class CompareTask extends TaskBase<CompareResult> {
   }
 
   createExampleTask(row: LogLikelihoodRow): ExampleTask {
-    const itemCqp = getCqp(valuesByToken(row.value))
     const cmp = row.score < 0 ? this.cmp1 : this.cmp2
-    return new ExampleTask(cmp.corpora, [cmp.cqp, itemCqp])
+    const itemCqp = typeAsCqp(getCqp(valuesByToken(row.value)))
+    return new ExampleTask(cmp.corpora, [cmp, itemCqp])
   }
 
   createCsv(result: CompareResult): (string | number)[][] {
@@ -84,10 +86,10 @@ export class CompareTask extends TaskBase<CompareResult> {
       "Log-likelihood comparison between two frequency searches",
       "Search query 1 (negative loglike):",
       `- Corpora: ${this.cmp1.corpora.join(", ")}`,
-      `- CQP: ${this.cmp1.cqp}`,
+      `- Query (${this.cmp1.language}): ${this.cmp1.query}`,
       "Search query 2 (positive loglike):",
       `- Corpora: ${this.cmp2.corpora.join(", ")}`,
-      `- CQP: ${this.cmp2.cqp}`,
+      `- Query (${this.cmp2.language}): ${this.cmp2.query}`,
     ].map((line) => [`## ${line}`])
 
     const rows = [...result.positive, ...result.negative].sort((a, b) => b.score - a.score)

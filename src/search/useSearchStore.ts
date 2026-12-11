@@ -9,7 +9,8 @@ import type { CqpQuery } from "@/core/cqp/cqp.types"
 
 export type ActiveSearch = {
   corpora: CorpusSet
-  cqp: string
+  language: string
+  query: string
 }
 
 /** Store for main search query */
@@ -26,7 +27,7 @@ export default defineStore("search", () => {
 
   const corpusSelectionDone = until(() => !!corpusSelection.corpora.length).toBe(true)
 
-  async function commitCqp(cqp: string) {
+  async function commitQuery(language: string, query: string) {
     // Let corpus selection finish settling
     await corpusSelectionDone
 
@@ -35,15 +36,17 @@ export default defineStore("search", () => {
       return
     }
     const corpora = corpusSelection.pick(corpusSelection.getIds())
-    activeSearch.value = { corpora, cqp }
+
+    activeSearch.value = { corpora, language, query }
   }
 
-  async function commitQuery(query: CqpQuery) {
+  const commitCqp = (cqp: string) => commitQuery("cqp", cqp)
+
+  async function commitCqpQuery(query: CqpQuery) {
     // Let corpus selection finish settling
     // This also allows any filter selection to be included in the initial search query
     await corpusSelectionDone
-
-    commitCqp(toCqp(query))
+    await commitCqp(toCqp(query))
   }
 
   function clearSearch() {
@@ -57,8 +60,9 @@ export default defineStore("search", () => {
   return {
     activeSearch,
     clearSearch,
-    commitCqp,
     commitQuery,
+    commitCqp,
+    commitCqpQuery,
     cqpExtended,
     cqpSimple,
     queryExtended,

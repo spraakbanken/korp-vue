@@ -5,6 +5,7 @@ import "leaflet.markercluster/dist/MarkerCluster.css"
 import "leaflet-providers"
 import type { Corpus } from "../config/corpusConfig.types"
 import { html } from "../util"
+import type { TypedQuery } from "../search/query"
 
 export type MarkerGroup = {
   selected: boolean
@@ -26,8 +27,9 @@ export type MarkerEvent = {
 
 /** Needed for making a sub-search */
 export type MarkerQueryData = {
-  searchCqp: string
-  subCqp: string
+  query: TypedQuery
+  /** Subquery for a single statistics row */
+  subCqp?: string
   label: string
   corpora: string[]
   within?: string

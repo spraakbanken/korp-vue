@@ -53,7 +53,7 @@ function handleSearchChange(force = false) {
     try {
       tokens.value = parse<CqpQuery>(store.cqp)
       matomo.value?.trackEvent("Search", "Submit search", "Extended")
-      searchStore.commitQuery(tokens.value)
+      searchStore.commitCqpQuery(tokens.value)
     } catch (e) {
       if (e instanceof SyntaxError)
         error.value = t("search.extended.syntax_error", { message: e.message })
@@ -71,7 +71,7 @@ function submit() {
   store.page = 0
   store.within = within.value
   matomo.value?.trackEvent("Search", "Submit search", "Extended")
-  searchStore.commitQuery(tokens.value)
+  searchStore.commitCqpQuery(tokens.value)
 }
 
 // Sync from store to local state

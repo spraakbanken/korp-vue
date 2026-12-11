@@ -31,7 +31,7 @@ export type Store = {
    * where `mode` can be:
    *   - "word", for simple word search
    *   - "lemgram", when using autocomplete in Simple
-   *   - "cqp", for advanced mode (`query` is a CQP expression)
+   *   - "cqp" or another query language ID for Advanced
    */
   search: `${string}|${string}` | "cqp" | undefined
   /** Active search tab */

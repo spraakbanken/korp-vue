@@ -2,6 +2,7 @@ import type { ProgressHandler } from "../backend/client.types"
 import { ConcordanceEndpoint, type ConcordanceData } from "../backend/endpoints/ConcordanceEndpoint"
 import { corpusListing } from "../corpora/corpusListing"
 import type { CorpusSet } from "../corpora/CorpusSet"
+import { type TypedQuery } from "../search/query"
 import { TaskBase } from "./TaskBase"
 
 export class ExampleTask extends TaskBase<ConcordanceData> {
@@ -10,7 +11,7 @@ export class ExampleTask extends TaskBase<ConcordanceData> {
 
   constructor(
     readonly corpusIds: string[],
-    readonly cqps: string[],
+    readonly queries: TypedQuery[],
     readonly defaultWithin?: string,
     readonly isReadingInit = false,
   ) {
@@ -32,7 +33,7 @@ export class ExampleTask extends TaskBase<ConcordanceData> {
     return this.endpoint.stream(
       {
         corpora: this.corpusIds,
-        cqp: this.cqps,
+        queries: this.queries,
         display: isReading ? "context" : "kwic",
         page,
         limit,

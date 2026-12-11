@@ -67,7 +67,7 @@ watchImmediate(search, () => {
   lemgram.value = { type, value: unregescape(value) }
 
   // Trigger search
-  searchStore.commitQuery(query.value)
+  searchStore.commitCqpQuery(query.value)
 })
 
 function onMidfixChange() {
@@ -89,7 +89,7 @@ function submit() {
   store.search = `${type}|${value}`
   store.page = 0
   matomo.value?.trackEvent("Search", "Submit search", "Simple")
-  searchStore.commitQuery(query.value)
+  searchStore.commitCqpQuery(query.value)
 }
 </script>
 

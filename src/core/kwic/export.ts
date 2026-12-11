@@ -1,8 +1,8 @@
 import { fill } from "lodash-es"
 import { isCorpusHeading, isKwic, type CorpusHeading, type KwicRow, type Row } from "./kwic"
 import { locObj } from "../i18n"
-import type { ConcordanceRequest } from "../backend/korp-api"
 import type { ClientParams } from "../backend/client.types"
+import { fromQueryParams } from "../search/query"
 
 export type ExportType = "kwic" | "annotations"
 
@@ -11,10 +11,7 @@ type AnnotationsRow = KwicRow | CorpusHeading
 
 type TableRow = (string | number)[]
 
-export type KwicParams =
-  ClientParams<"/concordance"> | ClientParams<"/dependency-relations/sentences">
-
-const isConcordanceParams = (params: KwicParams): params is ConcordanceRequest => "cqp" in params
+type KwicParams = ClientParams<"/concordance"> | ClientParams<"/dependency-relations/sentences">
 
 const emptyRow = (length: number) => fill(new Array(length), "")
 
@@ -22,15 +19,16 @@ const padRows = (data: string[], length: number) =>
   data.map((value) => [value, ...emptyRow(length - 1)])
 
 function* createSearchInfo(requestInfo: KwicParams, totalHits: number) {
-  if (isConcordanceParams(requestInfo)) {
-    const cqps = [...requestInfo.cqp]
-    yield `## CQP query: ${cqps.shift()}`
-    for (let i = 0; i < cqps.length; i++) yield `## CQP query ${i + 1}: ${cqps[i]}`
+  if (!("sources" in requestInfo)) {
+    const queries = fromQueryParams(requestInfo) || []
+    const { language, query } = queries.shift()!
+    yield `## Query (${language}): ${query}`
+    yield* queries.map(({ language, query }, i) => `## Query ${i + 2} (${language}): ${query}`)
     yield `## context: ${requestInfo.default_context}`
     yield `## within: ${requestInfo.default_within}`
     yield `## sorting: ${requestInfo.sort || "none"}`
   } else {
-    yield `## CQP query: N/A`
+    yield `## Query: (dependency relations sentences)`
   }
   yield `## offset: ${requestInfo.offset}`
   yield `## limit: ${requestInfo.limit}`

@@ -9,7 +9,7 @@ import type { MapTask } from "@/core/task/MapTask"
 import { goldenOklch, regescape } from "@/core/util"
 import { useDynamicTabs } from "@/results/useDynamicTabs"
 import { useElementVisibility, whenever } from "@vueuse/core"
-import { groupBy } from "lodash-es"
+import { compact, groupBy } from "lodash-es"
 import { computed, onMounted, ref, useId, useTemplateRef, watch, watchEffect } from "vue"
 import { useI18n } from "vue-i18n"
 import { useMatomo } from "vue3-matomo"
@@ -17,6 +17,7 @@ import SeriesLegend from "./SeriesLegend.vue"
 import { useTheme } from "@/components/useTheme"
 import { useResult } from "./useResult"
 import ResultsDisplay from "./ResultsDisplay.vue"
+import { typeAsCqp } from "@/core/search/query"
 
 const props = defineProps<{
   task: MapTask
@@ -87,10 +88,9 @@ function onMarkerClick(marker: MarkerData) {
   const { point, queryData } = marker
   const location = [point.name, point.countryCode, point.lat, point.lng].join(";")
   const cqpGeo = `<match> [_.${queryData.label} contains "${regescape(location)}"] []{0,} </match>`
-
-  const cqps = [queryData.searchCqp, queryData.subCqp, cqpGeo]
+  const queries = [queryData.query, ...compact([queryData.subCqp, cqpGeo]).map(typeAsCqp)]
   const readingMode = queryData.label === "paragraph__geocontext"
-  const task = new ExampleTask(queryData.corpora, cqps, queryData.within, readingMode)
+  const task = new ExampleTask(queryData.corpora, queries, queryData.within, readingMode)
   createTab(() => t("result.kwic"), task)
   matomo.value?.trackEvent("Map", "Subsearch")
 }

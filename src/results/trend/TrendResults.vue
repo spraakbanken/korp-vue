@@ -23,6 +23,7 @@ import { useAppStore } from "@/store/useAppStore"
 import type { Range } from "./TrendChart"
 import { useResult } from "../useResult"
 import ResultsDisplay from "../ResultsDisplay.vue"
+import { typeAsCqp } from "@/core/search/query.ts"
 
 const props = defineProps<{
   task: TrendTask
@@ -98,8 +99,8 @@ function onClickPoint(series: Series[], time: Date) {
   const seriesCqps = compact(series.map((serie) => serie.subcqp))
   const seriesCqp = seriesCqps.join(" | ")
   // Open subsearch in new tab
-  const cqps = compact([props.task.cqp, seriesCqp, timeCqp])
-  const task = new ExampleTask(props.task.corpusSet.getIds(), cqps, props.task.defaultWithin)
+  const queries = [props.task.query, ...compact([seriesCqp, timeCqp]).map(typeAsCqp)]
+  const task = new ExampleTask(props.task.corpusSet.getIds(), queries, props.task.defaultWithin)
   createTab(() => t("result.kwic"), task)
   matomo.value?.trackEvent("Trend", "Subsearch")
 }

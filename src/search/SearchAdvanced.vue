@@ -25,15 +25,16 @@ const freeOrder = ref(!in_order.value)
 const language = computed(() => queryLanguages[languageId.value])
 
 watchImmediate(search, () => {
-  // For advanced, `search` is `"cqp|<query>"`
+  // For advanced, `search` is `"<lang>|<query>"`
   const [type, value] = splitFirst("|", store.search || "")
-  if (type != "cqp" || !value) return
+  if (["word", "lemgram"].includes(type) || !value) return
 
-  // Replace input text
+  // Replace input
+  languageId.value = type
   query.value = value
 
   // Trigger search
-  searchStore.commitCqp(query.value)
+  searchStore.commitQuery(languageId.value, query.value)
 })
 
 watchEffect(() => (freeOrder.value = !in_order.value))
@@ -47,12 +48,11 @@ watch(languageId, (idNew, idOld) => {
 })
 
 function submit() {
-  store.cqp = query.value
   store.in_order = !freeOrder.value
-  store.search = `cqp|${query.value}`
+  store.search = `${languageId.value}|${query.value}`
   store.page = 0
   matomo.value?.trackEvent("Search", "Submit search", `Advanced: ${languageId.value}`)
-  searchStore.commitCqp(query.value)
+  searchStore.commitQuery(languageId.value, query.value)
 }
 </script>
 
@@ -158,7 +158,7 @@ function submit() {
 
       <div class="btn-group">
         <input type="submit" :value="$t('search')" class="btn btn-primary" />
-        <SaveSearchButton :query />
+        <SaveSearchButton :query="{ language: languageId, query }" />
       </div>
     </div>
   </form>

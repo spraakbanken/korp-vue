@@ -2,6 +2,7 @@ import { TaskBase } from "./TaskBase"
 import type { Corpus } from "@/core/config/corpusConfig.types"
 import { ConcordanceEndpoint } from "../backend/endpoints/ConcordanceEndpoint"
 import { massageData, type KwicRow } from "../kwic/kwic"
+import { typeAsCqp } from "../search/query"
 
 export class TextTask extends TaskBase<KwicRow> {
   protected endpoint = new ConcordanceEndpoint()
@@ -16,7 +17,7 @@ export class TextTask extends TaskBase<KwicRow> {
   async send(): Promise<KwicRow> {
     const data = await this.endpoint.stream({
       corpora: [this.corpus.id],
-      cqp: [`[_.text__id = "${this.textId}" & lbound(text)]`],
+      queries: [typeAsCqp(`[_.text__id = "${this.textId}" & lbound(text)]`)],
       display: "text",
       limit: 1,
     })
