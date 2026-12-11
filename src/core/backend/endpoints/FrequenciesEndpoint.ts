@@ -1,14 +1,15 @@
 import settings from "@/core/config"
 import { corpusSelection } from "@/core/corpora/corpusListing"
 import type { AttributeOption } from "@/core/corpora/CorpusSet"
-import { expandCqp } from "@/core/cqp/cqp"
 import type { FrequenciesResponse, FrequencyRow, FrequencyStatistics } from "../korp-api"
 import { EndpointBase } from "./EndpointBase"
 import type { ClientParams } from "../client.types"
 import type { WithRequired } from "@/core/util"
+import { buildQueryParams } from "@/core/search/query"
 
 export type FrequenciesParams = {
-  cqp: string
+  query: string
+  language: string
   attrs: string[]
   defaultWithin?: string
   ignoreCase?: string[]
@@ -38,7 +39,7 @@ export class FrequenciesEndpoint extends EndpointBase<
   unsupportedAttributes: AttributeOption[] = []
 
   processParams(params: FrequenciesParams) {
-    const { cqp, attrs, defaultWithin, ignoreCase } = params
+    const { query, language, attrs, defaultWithin, ignoreCase } = params
 
     // Get selected attribute options
     const options = corpusSelection
@@ -84,7 +85,7 @@ export class FrequenciesEndpoint extends EndpointBase<
 
     return Promise.resolve(<ClientParams<"/frequencies">>{
       corpora: corpora.getIds(true),
-      cqp: [expandCqp(cqp)],
+      ...buildQueryParams([{ language, query }]),
       group_by: groupBy,
       group_by_struct: groupByStruct,
       limit: settings["statistics_limit"] ?? 0,

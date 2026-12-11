@@ -3,6 +3,7 @@ import { TaskBase } from "./TaskBase"
 import type { CorpusSet } from "../corpora/CorpusSet"
 import { FrequenciesTimeEndpoint } from "../backend/endpoints/FrequenciesTimeEndpoint"
 import type { ProgressHandler } from "../backend/client.types"
+import type { TypedQuery } from "../search/query"
 
 export type TrendResult = {
   series: Series[]
@@ -31,7 +32,7 @@ export class TrendTask extends TaskBase<TrendResult> {
   protected endpoint = new FrequenciesTimeEndpoint()
 
   constructor(
-    readonly cqp: string,
+    readonly query: TypedQuery,
     readonly subqueries: [string, string][],
     readonly showTotal: boolean,
     readonly corpusSet: CorpusSet,
@@ -48,7 +49,7 @@ export class TrendTask extends TaskBase<TrendResult> {
   ): Promise<TrendResult> {
     const response = await this.endpoint.stream(
       {
-        cqp: this.cqp,
+        query: this.query,
         subqueries: this.subqueries,
         defaultWithin: this.defaultWithin,
         corpusSet: this.corpusSet,

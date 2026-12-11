@@ -35,7 +35,6 @@ const { createTab } = useDynamicTabs()
 const { activeSearch } = storeToRefs(useSearchStore())
 const matomo = useMatomo()
 
-const cqp = computed(() => activeSearch.value?.cqp || "[]")
 const limit = ref(LIMITS[0])
 const rawResponse = ref<RelationsResponse>()
 const showPos = ref(false)
@@ -49,7 +48,7 @@ onMounted(() => matomo.value?.trackEvent("Wordpic", "Activate"))
 async function load() {
   const params: DependencyRelationsParams = {
     corpora: corpusSelection.getIds(),
-    query: parseWordQuery(cqp.value),
+    query: parseWordQuery(activeSearch.value!),
     sort: sortLocal.value,
   }
 

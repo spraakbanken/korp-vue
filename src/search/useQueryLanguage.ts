@@ -10,7 +10,7 @@ export function useQueryLanguage() {
     help: `<p>${t("search.advanced.cqp.summary")}</p>`,
     defaultValue: "[]",
     example: {
-      query: `[word = "sina" & pos != "VB"] [word = "b[øö]c?ker"]`,
+      query: '[word = "sina" & pos != "VB"] [word = "b[øö]c?ker"]',
       description: t("search.advanced.cqp.example.description"),
     },
     links: [
