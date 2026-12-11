@@ -44,6 +44,7 @@ export type InstanceConfig = {
     links?: NavigationLink[]
   }
   news_url?: string
+  query_languages: Record<string, QueryLanguage>
   reduce_word_attribute_selector: "union" | "intersection"
   reduce_struct_attribute_selector: "union" | "intersection"
   statistics?: boolean
@@ -67,6 +68,17 @@ export type SearchExample = {
   label: LangString
   hint?: LangString
   params: Partial<Store>
+}
+
+export type QueryLanguage = {
+  label: LangString
+  help?: LangString
+  defaultValue?: string
+  example?: {
+    query: LangString
+    description?: LangString
+  }
+  links: { label: LangString; url: LangString }[]
 }
 
 export type WordPictureDef = (WordPictureDefItem | "_")[]

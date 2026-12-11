@@ -1,14 +1,14 @@
 import type { CorpusSet } from "@/core/corpora/CorpusSet"
 import { dateEndOf, dateStartOf, dateToString, isDated, type Level } from "@/core/time"
-import { expandCqp } from "@/core/cqp/cqp"
 import { fillMissingDate } from "@/core/trend/util"
 import type { FrequenciesTimeResponse, FrequencyTimePeriod } from "../korp-api"
 import { EndpointBase } from "./EndpointBase"
+import { buildQueryParams, type TypedQuery } from "@/core/search/query"
 
 export type FrequenciesTimeParams = {
   defaultWithin?: string
   corpusSet: CorpusSet
-  cqp: string
+  query: TypedQuery
   from: Date
   level: Level
   subqueries: [string, string][]
@@ -46,13 +46,13 @@ export class FrequenciesTimeEndpoint extends EndpointBase<
   protected readonly path = "/frequencies/time"
 
   async processParams(params: FrequenciesTimeParams) {
-    const { defaultWithin, corpusSet, cqp, from, level, subqueries, to } = params
+    const { defaultWithin, corpusSet, query, from, level, subqueries, to } = params
 
     return {
       corpora: corpusSet.getIds(true),
-      cqp: [expandCqp(cqp)],
+      ...buildQueryParams([query]),
       default_within: defaultWithin,
-      date_from: dateToString((dateStartOf(from, level))),
+      date_from: dateToString(dateStartOf(from, level)),
       date_to: dateToString(dateEndOf(to, level)),
       granularity: level,
       include_per_corpus: false,

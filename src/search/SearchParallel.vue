@@ -85,7 +85,7 @@ function submit() {
 function doSearch(force = false) {
   const cqp = getParallelCqp(queries.value)
   // TODO Move eq check into commitCqp
-  const isNew = cqp != activeSearch?.cqp
+  const isNew = cqp != activeSearch?.query
   matomo.value?.trackEvent("Search", "Submit search", "Parallel")
   if (force || isNew) commitCqp(cqp)
 }

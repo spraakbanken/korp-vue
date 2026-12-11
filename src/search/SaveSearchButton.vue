@@ -5,9 +5,10 @@ import { useReactiveCorpusSelection } from "@/corpora/useReactiveCorpusSelection
 import type { CqpQuery } from "@/core/cqp/cqp.types"
 import { stringify } from "@/core/cqp/cqp"
 import { useReactiveFilterManager } from "./useReactiveFilterManager"
+import { typeAsCqp, type TypedQuery } from "@/core/search/query"
 
 const props = defineProps<{
-  query: CqpQuery | string
+  query: CqpQuery | TypedQuery
   suggestedLabel?: string
 }>()
 
@@ -20,18 +21,19 @@ const id = useId()
 // TODO Prevent duplicate labels
 const label = ref("")
 
-const cqp = computed(() =>
-  typeof props.query == "string"
-    ? props.query
-    : stringify(filterManager.mergeToCqp(props.query!), true),
+const typedQuery = computed(() =>
+  Array.isArray(props.query)
+    ? typeAsCqp(stringify(filterManager.mergeToCqp(props.query), true))
+    : props.query,
 )
 
 // Update label if suggestedLabel prop changes
-watchEffect(() => (label.value = props.suggestedLabel || cqp.value || label.value))
+watchEffect(() => (label.value = props.suggestedLabel || typedQuery.value.query || label.value))
 
 // Save and close dropdown
 async function save() {
-  saveSearch(cqp.value, label.value, corpusSelection.getIds())
+  const { language, query } = typedQuery.value
+  saveSearch(language, query, label.value, corpusSelection.getIds())
   const Dropdown = await import("bootstrap").then((m) => m.Dropdown)
   Dropdown.getOrCreateInstance(dropdownEl.value!).hide()
 }

@@ -1,11 +1,12 @@
 import { compact } from "lodash-es"
-import type { MarkerGroup, Point } from "../statistics/map"
+import type { MarkerGroup, MarkerQueryData, Point } from "../statistics/map"
 import { TaskBase } from "./TaskBase"
 import { corpusListing } from "../corpora/corpusListing"
 import { backendStream } from "../backend/client"
 import type { FrequencyRow, FrequencyStatistics } from "../backend/korp-api"
 import type { ClientParams, ProgressHandler } from "../backend/client.types"
 import type { WithRequired } from "../util"
+import { buildQueryParams, type TypedQuery } from "../search/query"
 
 type MapFrequencyStatistics = WithRequired<FrequencyStatistics, "combined"> & {
   rows: WithRequired<FrequencyRow, "combined">[]
@@ -15,7 +16,7 @@ export type MapAttribute = { label: string; corpora: string[] }
 
 export type MapSeries = {
   label: string
-  cqp: string
+  cqp?: string
   points: Point[]
 }
 
@@ -23,7 +24,7 @@ export class MapTask extends TaskBase<MapSeries[]> {
   data: MapSeries[] | undefined
 
   constructor(
-    readonly cqp: string,
+    readonly query: TypedQuery,
     readonly cqpExprs: Record<string, string>,
     readonly label: string,
     readonly corpora: string[],
@@ -39,7 +40,7 @@ export class MapTask extends TaskBase<MapSeries[]> {
 
     const params: ClientParams<"/frequencies"> = {
       group_by_struct: [this.label],
-      cqp: [this.cqp],
+      ...buildQueryParams([this.query]),
       corpora: this.corpora,
       include_combined: true,
       include_per_corpus: false,
@@ -61,7 +62,7 @@ export class MapTask extends TaskBase<MapSeries[]> {
     this.data = results.map((res) => ({
       // The totals row has no `cqp` property.
       label: res.cqp ? this.cqpExprs[res.cqp]! : "Σ",
-      cqp: res.cqp || this.cqp,
+      cqp: res.cqp,
       points: compact(res.rows.map(this.getPoint)),
     }))
 
@@ -98,8 +99,8 @@ export class MapTask extends TaskBase<MapSeries[]> {
             const marker = {
               lat: point.lat,
               lng: point.lng,
-              queryData: {
-                searchCqp: this.cqp,
+              queryData: <MarkerQueryData>{
+                query: this.query,
                 subCqp: series.cqp,
                 label: this.label,
                 corpora: this.corpora,

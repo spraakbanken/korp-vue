@@ -160,15 +160,17 @@ search.extended.repeat.max: At most
 search.extended.syntax_error: "The given query could not be parsed: {message}"
 
 search.advanced: Advanced
-search.advanced.current_query: "Current search query in {0}:"
+search.advanced.current_query: "Current CQP query in {0}:"
 search.advanced.free_order.help: The {free_order} option is compatible with queries that have multiple tokens, no repetition, no boundaries and no wildcards.
-search.advanced.label: CQP query
-search.advanced.help.heading: About the CQP query language
-search.advanced.help.summary: Korp uses the IMS Open Corpus Workbench software, including its "corpus query processor" component (CQP). In the context of Korp, "CQP" practically means the query language used for searching. A typical query has conditions within square brackets that represent tokens (words) in sequence.
-search.advanced.help.example: "Example:"
-search.advanced.help.read_more: "Read more:"
-search.advanced.help.guide: Att söka i Korp med CQP och Regexp (in Swedish)
-search.advanced.help.manual: CQP Interface and Query Language Manual
+search.advanced.language: Query language
+search.advanced.query: Query
+search.advanced.help.heading: About the query language
+search.advanced.help.example: Example
+search.advanced.help.read_more: Read more
+search.advanced.cqp.summary: Korp uses the IMS Open Corpus Workbench software, including its "corpus query processor" component (CQP). In the context of Korp, "CQP" practically means the query language used for searching. A typical query has conditions within square brackets that represent tokens (words) in sequence.
+search.advanced.cqp.example.description: The word "sina", except as a verb, followed by "böcker" with spelling variations.
+search.advanced.cqp.guide: Att söka i Korp med CQP och Regexp (in Swedish)
+search.advanced.cqp.manual: CQP Interface and Query Language Manual
 
 search.compare: Comparison
 search.compare.help: Compare two saved search queries against each other to rank which values stand out in each search result. The ranking is based on a log-likelihood calculation.
