@@ -161,15 +161,17 @@ search.extended.repeat.max: Högst
 search.extended.syntax_error: "Angiven sökfråga kunde inte tolkas: {message}"
 
 search.advanced: Avancerad
-search.advanced.current_query: "Aktuell sökfråga i {0}:"
+search.advanced.current_query: "Aktuell CQP-fråga i {0}:"
 search.advanced.free_order.help: Alternativet {free_order} är kompatibelt med sökfrågor som har flera tokens samt inga repetitioner, gränser eller tomma token.
-search.advanced.label: CQP-sökfråga
-search.advanced.help.heading: Om CQP-frågespråket
-search.advanced.help.summary: Korp bygger på programvaran IMS Open Corpus Workbench, som bland annat innehåller komponenten CQP ("corpus query processor"). I Korp-sammanhang används "CQP" mest för att beteckna det frågespråk som används för sökning. I en typisk sökfråga finns sökvillkor inom hakparenteser som representerar token (ord) i följd.
-search.advanced.help.example: "Exempel:"
-search.advanced.help.read_more: "Läs mer:"
-search.advanced.help.guide: Att söka i Korp med CQP och Regexp
-search.advanced.help.manual: CQP Interface and Query Language Manual
+search.advanced.language: Frågespråk
+search.advanced.query: Sökfråga
+search.advanced.help.heading: Om frågespråket
+search.advanced.help.example: Exempel
+search.advanced.help.read_more: Läs mer
+search.advanced.cqp.summary: Korp bygger på programvaran IMS Open Corpus Workbench, som bland annat innehåller komponenten CQP ("corpus query processor"). I Korp-sammanhang används "CQP" mest för att beteckna det frågespråk som används för sökning. I en typisk sökfråga finns sökvillkor inom hakparenteser som representerar token (ord) i följd.
+search.advanced.cqp.example.description: Ordet "sina", ej som verb, följt av "böcker" med stavningsvarianter.
+search.advanced.cqp.guide: Att söka i Korp med CQP och Regexp
+search.advanced.cqp.manual: CQP Interface and Query Language Manual
 
 search.compare: Jämförelse
 search.compare.help: Jämförelsefunktionen ställer två sparade sökfrågor mot varandra och rankar vilka värden som utmärker sig i respektive sökresultat. Rankningen sker utifrån en log-likelihood-beräkning.

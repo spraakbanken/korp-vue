@@ -3,19 +3,26 @@ import { splitFirst } from "@/core/util"
 import { useAppStore } from "@/store/useAppStore"
 import { watchImmediate } from "@vueuse/core"
 import { storeToRefs } from "pinia"
-import { ref, watchEffect } from "vue"
+import { computed, ref, watch, watchEffect } from "vue"
 import SaveSearchButton from "./SaveSearchButton.vue"
 import HelpBadge from "@/components/HelpBadge.vue"
 import useSearchStore from "./useSearchStore"
 import { useMatomo } from "vue3-matomo"
+import { useQueryLanguage } from "./useQueryLanguage.ts"
+import { useLocale } from "@/i18n/useLocale.ts"
 
 const store = useAppStore()
 const searchStore = useSearchStore()
+const { queryLanguages } = useQueryLanguage()
 const matomo = useMatomo()
+const { locObj } = useLocale()
 
 const { in_order, search } = storeToRefs(store)
-const cqpLocal = ref("[]")
+const languageId = ref("cqp")
+const query = ref("[]")
 const freeOrder = ref(!in_order.value)
+
+const language = computed(() => queryLanguages[languageId.value])
 
 watchImmediate(search, () => {
   // For advanced, `search` is `"cqp|<query>"`
@@ -23,80 +30,96 @@ watchImmediate(search, () => {
   if (type != "cqp" || !value) return
 
   // Replace input text
-  cqpLocal.value = value
+  query.value = value
 
   // Trigger search
-  searchStore.commitCqp(cqpLocal.value)
+  searchStore.commitCqp(query.value)
 })
 
 watchEffect(() => (freeOrder.value = !in_order.value))
 
+watch(languageId, (idNew, idOld) => {
+  matomo.value?.trackEvent("Search", "Change query language", idNew)
+  // Reset to new language's default query if the old language was using its default query
+  const defaultValueOld = queryLanguages[idOld]?.defaultValue || ""
+  const defaultValueNew = queryLanguages[idNew]?.defaultValue || ""
+  if (query.value == defaultValueOld) query.value = defaultValueNew
+})
+
 function submit() {
-  store.cqp = cqpLocal.value
+  store.cqp = query.value
   store.in_order = !freeOrder.value
-  store.search = `cqp|${cqpLocal.value}`
+  store.search = `cqp|${query.value}`
   store.page = 0
-  matomo.value?.trackEvent("Search", "Submit search", "Advanced")
-  searchStore.commitCqp(cqpLocal.value)
+  matomo.value?.trackEvent("Search", "Submit search", `Advanced: ${languageId.value}`)
+  searchStore.commitCqp(query.value)
 }
 </script>
 
 <template>
-  <form @submit.prevent="submit" class="w-max-md d-flex flex-column gap-4 align-items-center">
+  <form @submit.prevent="submit" class="w-max-md vstack gap-3">
     <div>
-      <label for="advanced-search-textarea" class="form-label">
-        {{ $t("search.advanced.label") }}
-      </label>
+      <div class="hstack align-items-baseline flex-wrap gap-1 column-gap-2">
+        <label for="advanced-search-textarea" class="form-label">
+          {{ $t("search.advanced.query") }}
+        </label>
+
+        <label v-if="Object.keys(queryLanguages).length > 1" class="ms-auto">
+          {{ $t("search.advanced.language") }}:
+          <select class="d-inline form-select w-auto" v-model="languageId">
+            <option v-for="(language, key) in queryLanguages" :key :value="key">
+              {{ locObj(language.label) }}
+            </option>
+          </select>
+        </label>
+      </div>
+
       <textarea
         id="advanced-search-textarea"
         cols="80"
         class="form-control font-monospace"
         spellcheck="false"
-        v-model="cqpLocal"
+        v-model="query"
       />
 
-      <details class="text-muted font-body">
-        <summary class="my-1">
-          <h6 class="d-inline">{{ $t("search.advanced.help.heading") }}</h6>
-        </summary>
+      <div
+        v-if="language.help || language.example || language.links?.length"
+        class="my-2 alert alert-info"
+        role="note"
+      >
+        <details class="text-muted font-body">
+          <summary>
+            <h5 class="d-inline fs-6">{{ $t("search.advanced.help.heading") }}</h5>
+          </summary>
 
-        <p>{{ $t("search.advanced.help.summary") }}</p>
+          <div v-if="language.help" class="my-2" v-html="locObj(language.help)" />
 
-        <p>
-          <strong>{{ $t("search.advanced.help.example") }}</strong>
-          {{}}
-          <code>[word = "sina" & pos != "VB"] [word = "b[øö]c?ker"]</code>
-        </p>
+          <div v-if="language.example" class="my-2">
+            <div>
+              <h6>{{ $t("search.advanced.help.example") }}</h6>
+              <code style="white-space: pre-wrap">{{ language.example.query }}</code>
+            </div>
+            <div class="fst-italic">
+              {{ locObj(language.example.description) }}
+            </div>
+          </div>
 
-        <div>
-          {{ $t("search.advanced.help.read_more") }}
-        </div>
-        <ul class="mb-0">
-          <li>
-            <a
-              href="https://www.gu.se/sites/default/files/2021-03/Att%20so%CC%88ka%20i%20Korp%20med%20CQP%20och%20Regexp.pdf"
-              target="_blank"
-              class="icon-link"
-            >
-              <fa-icon icon="fa-regular fa-file-pdf" />
-              {{ $t("search.advanced.help.guide") }}
-            </a>
-          </li>
-          <li>
-            <a
-              href="https://cwb.sourceforge.io/files/CQP_Manual.pdf"
-              target="_blank"
-              class="icon-link"
-            >
-              <fa-icon icon="fa-regular fa-file-pdf" />
-              {{ $t("search.advanced.help.manual") }}
-            </a>
-          </li>
-        </ul>
-      </details>
+          <div v-if="language.links?.length" class="my-2">
+            <h6>{{ $t("search.advanced.help.read_more") }}</h6>
+            <ul class="mb-0">
+              <li v-for="(link, i) in language.links" :key="i">
+                <a :href="locObj(link.url)" target="_blank" class="icon-link">
+                  <fa-icon icon="fa-regular fa-file-pdf" />
+                  {{ locObj(link.label) }}
+                </a>
+              </li>
+            </ul>
+          </div>
+        </details>
+      </div>
     </div>
 
-    <div class="w-100 d-flex flex-column flex-lg-row gap-4">
+    <div v-if="languageId == 'cqp'" class="vstack flex-lg-row gap-4">
       <div class="flex-grow-1">
         <div class="form-label">
           {{ $t("search.advanced.current_query", [$t("search.simple")]) }}
@@ -118,7 +141,7 @@ function submit() {
 
     <div class="hstack justify-content-center gap-2">
       <!-- "Free order" option -->
-      <div class="form-check">
+      <div v-if="languageId == 'cqp'" class="form-check">
         <input
           type="checkbox"
           id="search-advanced-free-order"
@@ -135,7 +158,7 @@ function submit() {
 
       <div class="btn-group">
         <input type="submit" :value="$t('search')" class="btn btn-primary" />
-        <SaveSearchButton :query="cqpLocal" />
+        <SaveSearchButton :query />
       </div>
     </div>
   </form>
