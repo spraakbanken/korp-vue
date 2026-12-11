@@ -95,17 +95,14 @@ async function load() {
     throw new Error(t("result.statistics.parallel_query_not_supported"))
   }
 
-  // Statistics does not support parallel queries
-  const cqpValue = settings.parallel ? cqp.value.replace(/\:LINKED_CORPUS.*/, "") : cqp.value
-
-  const counts = await proxy.makeRequest(cqpValue, attrs, withinSearched, ignoreCase)
+  const counts = await proxy.makeRequest(cqp.value, attrs, withinSearched, ignoreCase)
 
   const result = await processStatisticsResult(
     corpora.stringify(false),
     counts,
     attrs,
     ignoreCase,
-    cqpValue,
+    cqp.value,
     stringifiers.value,
     postprocess,
   )
