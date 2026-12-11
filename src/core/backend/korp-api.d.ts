@@ -17,6 +17,10 @@ export interface paths {
      *
      *     The response contains the backend version, the CQP version reported by Corpus Workbench, all corpora available on the
      *     server, and the subset of those corpora that require authorization.
+     *
+     *     By default, the corpora are those in the Corpus Workbench registry, including any whose data cannot be read. With
+     *     `exclude_undefined_corpora`, those corpora are left out, also from the protected corpora, but the request is slower
+     *     when there are many corpora.
      */
     get: operations["get_info"]
     put?: never
@@ -45,6 +49,10 @@ export interface paths {
      *     Installation-specific keys are preserved under `additional` with their original names.
      *
      *     The `total_size` and `total_sentences` fields sum the corresponding values for the requested corpora.
+     *
+     *     If a requested corpus is undefined, that is, it has no registry file, Corpus Workbench cannot read its data or its id
+     *     is not valid in CQP, the response is an error, unless `report_undefined_corpora` is true. Then the response contains the
+     *     other corpora, and the undefined ones are listed in `undefined_corpora`.
      */
     get: operations["get_corpora_info"]
     put?: never
@@ -59,6 +67,10 @@ export interface paths {
      *     Installation-specific keys are preserved under `additional` with their original names.
      *
      *     The `total_size` and `total_sentences` fields sum the corresponding values for the requested corpora.
+     *
+     *     If a requested corpus is undefined, that is, it has no registry file, Corpus Workbench cannot read its data or its id
+     *     is not valid in CQP, the response is an error, unless `report_undefined_corpora` is true. Then the response contains the
+     *     other corpora, and the undefined ones are listed in `undefined_corpora`.
      */
     post: operations["post_corpora_info"]
     delete?: never
@@ -218,6 +230,8 @@ export interface paths {
      *     `hits_by_corpus` mapping, and a `pagination_state` value that can be sent back with later pages of the same query to
      *     avoid recalculating hit distribution across corpora.
      *
+     *     A corpus contributes zero hits if a query uses a search attribute that the corpus lacks.
+     *
      *     Repeat the `cqp` parameter to run multiple queries in sequence, where each query is executed on the result of the
      *     previous one. When multiple `cqp` parameters are used with the default `expand_prequeries=true`, the query also needs
      *     `default_within` or per-corpus `within` values so intermediate results can be expanded to a structural context.
@@ -276,6 +290,8 @@ export interface paths {
      *     across all selected corpora. Use `offset` and `limit` for pagination. The response includes `total_hits`, a
      *     `hits_by_corpus` mapping, and a `pagination_state` value that can be sent back with later pages of the same query to
      *     avoid recalculating hit distribution across corpora.
+     *
+     *     A corpus contributes zero hits if a query uses a search attribute that the corpus lacks.
      *
      *     Repeat the `cqp` parameter to run multiple queries in sequence, where each query is executed on the result of the
      *     previous one. When multiple `cqp` parameters are used with the default `expand_prequeries=true`, the query also needs
@@ -611,6 +627,9 @@ export interface paths {
      *
      *     Use `date_from` and `date_to` together to limit the date range.
      *
+     *     If the server enables `PUBLIC_YEARLY_TOKEN_DISTRIBUTION`, requests with `granularity=year`,
+     *     `strategy=some_overlaps`, and no date range are public for all corpora, including protected corpora.
+     *
      *     ### Time Matching Strategies
      *
      *     The `strategy` parameter controls how dated material is matched to requested time spans
@@ -656,6 +675,9 @@ export interface paths {
      *     period.
      *
      *     Use `date_from` and `date_to` together to limit the date range.
+     *
+     *     If the server enables `PUBLIC_YEARLY_TOKEN_DISTRIBUTION`, requests with `granularity=year`,
+     *     `strategy=some_overlaps`, and no date range are public for all corpora, including protected corpora.
      *
      *     ### Time Matching Strategies
      *
@@ -721,6 +743,8 @@ export interface paths {
      *     example, `max_results=10` can return up to ten set-1-prominent values and ten set-2-prominent values. Use
      *     `max_results=0` for no limit.
      *
+     *     The results are sorted by absolute log-likelihood score, so the most prominent values from each set are returned first.
+     *
      *     Most grouping and value-normalization parameters are shared with `/frequencies`, including `group_by`,
      *     `group_by_struct`, `ignore_case`, `split`, `strip_suffix`, `max_values_per_set`, `within`, and
      *     `default_within`.
@@ -753,6 +777,8 @@ export interface paths {
      *     By default, up to 15 values are returned from each side of the comparison. Use `max_results` to change this limit. For
      *     example, `max_results=10` can return up to ten set-1-prominent values and ten set-2-prominent values. Use
      *     `max_results=0` for no limit.
+     *
+     *     The results are sorted by absolute log-likelihood score, so the most prominent values from each set are returned first.
      *
      *     Most grouping and value-normalization parameters are shared with `/frequencies`, including `group_by`,
      *     `group_by_struct`, `ignore_case`, `split`, `strip_suffix`, `max_values_per_set`, `within`, and
@@ -997,6 +1023,58 @@ export interface paths {
     patch?: never
     trace?: never
   }
+  "/query/optimize": {
+    parameters: {
+      query?: never
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    /**
+     * Optimize CQP Query
+     * @description Rewrite a CQP query into a more efficient form when possible.
+     *
+     *     The optimizer targets simple queries that can be rewritten into a more efficient form using TAB or MU queries. The
+     *     response contains the optimized query when optimization succeeds, or the original query when optimization is not needed
+     *     or not possible.
+     *
+     *     Single-token patterns and fixed-gap ordered queries can use TAB. Other supported queries use MU to filter candidates
+     *     before re-matching the original query.
+     *
+     *     Use `within` to tell the optimizer which structural unit the query should stay inside. Set `free_order=true` for
+     *     free-order searches, where the matched query tokens may occur in any order inside the structural unit.
+     *
+     *     It is not necessary to use this route before every search, as Korp automatically optimizes queries internally when
+     *     possible. This route is mainly intended for testing and for users who want to see the optimized CQP query that Korp
+     *     would generate for a given input query.
+     */
+    get: operations["get_query_optimize"]
+    put?: never
+    /**
+     * Optimize CQP Query
+     * @description Rewrite a CQP query into a more efficient form when possible.
+     *
+     *     The optimizer targets simple queries that can be rewritten into a more efficient form using TAB or MU queries. The
+     *     response contains the optimized query when optimization succeeds, or the original query when optimization is not needed
+     *     or not possible.
+     *
+     *     Single-token patterns and fixed-gap ordered queries can use TAB. Other supported queries use MU to filter candidates
+     *     before re-matching the original query.
+     *
+     *     Use `within` to tell the optimizer which structural unit the query should stay inside. Set `free_order=true` for
+     *     free-order searches, where the matched query tokens may occur in any order inside the structural unit.
+     *
+     *     It is not necessary to use this route before every search, as Korp automatically optimizes queries internally when
+     *     possible. This route is mainly intended for testing and for users who want to see the optimized CQP query that Korp
+     *     would generate for a given input query.
+     */
+    post: operations["post_query_optimize"]
+    delete?: never
+    options?: never
+    head?: never
+    patch?: never
+    trace?: never
+  }
   "/admin/cache/refresh": {
     parameters: {
       query?: never
@@ -1040,72 +1118,6 @@ export interface paths {
      *     or Memcached; it only confirms that the FastAPI application can accept and answer a request.
      */
     get: operations["get_health"]
-    put?: never
-    post?: never
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/optimize": {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /**
-     * Optimize CQP Query
-     * @description Rewrite a CQP query into a more efficient form when possible.
-     *
-     *     The optimizer targets simple multi-token searches that can be transformed into CQP's MU query form. The response
-     *     contains the optimized query when optimization succeeds, or the original query when optimization is not needed or not
-     *     possible.
-     *
-     *     Use `within` to tell the optimizer which structural unit the query should stay inside. Set `free_order=true` for
-     *     free-order searches, where the matched query tokens may occur in any order inside the structural unit.
-     *
-     *     It is not necessary to use this route before every search, as Korp automatically optimizes queries internally when
-     *     possible. This route is mainly intended for testing and for users who want to see the optimized CQP query that Korp
-     *     would generate for a given input query.
-     */
-    get: operations["get_optimize"]
-    put?: never
-    /**
-     * Optimize CQP Query
-     * @description Rewrite a CQP query into a more efficient form when possible.
-     *
-     *     The optimizer targets simple multi-token searches that can be transformed into CQP's MU query form. The response
-     *     contains the optimized query when optimization succeeds, or the original query when optimization is not needed or not
-     *     possible.
-     *
-     *     Use `within` to tell the optimizer which structural unit the query should stay inside. Set `free_order=true` for
-     *     free-order searches, where the matched query tokens may occur in any order inside the structural unit.
-     *
-     *     It is not necessary to use this route before every search, as Korp automatically optimizes queries internally when
-     *     possible. This route is mainly intended for testing and for users who want to see the optimized CQP query that Korp
-     *     would generate for a given input query.
-     */
-    post: operations["post_optimize"]
-    delete?: never
-    options?: never
-    head?: never
-    patch?: never
-    trace?: never
-  }
-  "/hello": {
-    parameters: {
-      query?: never
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    /**
-     * Hello
-     * @description Return a greeting message from the plugin configuration.
-     */
-    get: operations["get_hello"]
     put?: never
     post?: never
     delete?: never
@@ -1363,7 +1375,17 @@ export interface components {
        *       "[pos=\"NN\"]"
        *     ]
        */
-      cqp: string[]
+      cqp?: string[]
+      /**
+       * Query
+       * @description One or more queries in explicitly selected alternative languages. Mutually exclusive with CQP queries. Repeat for multiple values.
+       */
+      query?: string[]
+      /**
+       * Query Language
+       * @description Query languages for the alternative query parameters. One value applies to all queries; otherwise supply one per query in order. Repeat for multiple values.
+       */
+      query_language?: string[]
       /**
        * Offset
        * @description Number of matching rows to skip before returning results.
@@ -1581,7 +1603,17 @@ export interface components {
        *       "[pos=\"NN\"]"
        *     ]
        */
-      cqp: string[]
+      cqp?: string[]
+      /**
+       * Query
+       * @description One or more queries in explicitly selected alternative languages. Mutually exclusive with CQP queries. Repeat for multiple values.
+       */
+      query?: string[]
+      /**
+       * Query Language
+       * @description Query languages for the alternative query parameters. One value applies to all queries; otherwise supply one per query in order. Repeat for multiple values.
+       */
+      query_language?: string[]
       /**
        * Attributes
        * @description CWB attributes to include with each returned token. Positional attributes represent token annotations; structural attributes requested here are returned as inline structural annotations. `word` is always included, even when it is not listed.
@@ -2026,6 +2058,12 @@ export interface components {
        *     ]
        */
       corpora: string[]
+      /**
+       * Report Undefined Corpora
+       * @description Whether to list undefined corpora in `undefined_corpora` and return information about the other requested corpora, instead of returning an error if any requested corpus is undefined. A corpus is undefined if it has no registry file, if Corpus Workbench cannot read its data or if its id is not valid in CQP.
+       * @default false
+       */
+      report_undefined_corpora: boolean
     }
     /**
      * CorpusInfoResponse
@@ -2051,6 +2089,14 @@ export interface components {
        * @example 326556
        */
       total_sentences: number
+      /**
+       * Undefined Corpora
+       * @description Requested corpus ids that are undefined, not included in `corpora`, in alphabetical order. Included only with `report_undefined_corpora`.
+       * @example [
+       *       "oldcorpus"
+       *     ]
+       */
+      undefined_corpora?: string[]
       /**
        * Elapsed
        * @description Time taken to process the request in seconds.
@@ -2410,7 +2456,17 @@ export interface components {
        *       "[pos=\"NN\"]"
        *     ]
        */
-      cqp: string[]
+      cqp?: string[]
+      /**
+       * Query
+       * @description One or more queries in explicitly selected alternative languages. Mutually exclusive with CQP queries. Repeat for multiple values.
+       */
+      query?: string[]
+      /**
+       * Query Language
+       * @description Query languages for the alternative query parameters. One value applies to all queries; otherwise supply one per query in order. Repeat for multiple values.
+       */
+      query_language?: string[]
       /**
        * Subcqp
        * @description CQP subqueries to perform over the final main-query result. Repeat the `subcqp` parameter to provide multiple subqueries.
@@ -2593,7 +2649,17 @@ export interface components {
        *       "[pos=\"NN\"]"
        *     ]
        */
-      cqp: string[]
+      cqp?: string[]
+      /**
+       * Query
+       * @description One or more queries in explicitly selected alternative languages. Mutually exclusive with CQP queries. Repeat for multiple values.
+       */
+      query?: string[]
+      /**
+       * Query Language
+       * @description Query languages for the alternative query parameters. One value applies to all queries; otherwise supply one per query in order. Repeat for multiple values.
+       */
+      query_language?: string[]
       /**
        * Subcqp
        * @description CQP subqueries to perform over the final main-query result. Repeat the `subcqp` parameter to provide multiple subqueries.
@@ -2631,15 +2697,15 @@ export interface components {
       granularity: components["schemas"]["Granularity"]
       /**
        * Date From
-       * @description Start date/time for filtering, inclusive. Must be used together with `date_to`. Accepted formats: YYYYMMDDHHMMSS, YYYYMMDD, YYYY-MM-DD HH:MM:SS, or YYYY-MM-DD.
-       * @example 20200101000000
+       * @description Start date/time for filtering, inclusive. Must be used together with `date_to`. Accepted formats: YYYY-MM-DDTHH:MM:SS, YYYY-MM-DD HH:MM:SS, YYYY-MM-DD, YYYYMMDDHHMMSS, or YYYYMMDD.
+       * @example 2020-01-01T00:00:00
        * @example 2020-01-01
        */
       date_from?: string
       /**
        * Date To
-       * @description End date/time for filtering, inclusive. Must be used together with `date_from`. Accepted formats: YYYYMMDDHHMMSS, YYYYMMDD, YYYY-MM-DD HH:MM:SS, or YYYY-MM-DD.
-       * @example 20201231235959
+       * @description End date/time for filtering, inclusive. Must be used together with `date_from`. Accepted formats: YYYY-MM-DDTHH:MM:SS, YYYY-MM-DD HH:MM:SS, YYYY-MM-DD, YYYYMMDDHHMMSS, or YYYYMMDD.
+       * @example 2020-12-31T23:59:59
        * @example 2020-12-31
        */
       date_to?: string
@@ -2863,7 +2929,7 @@ export interface components {
       cqp_version: string
       /**
        * Corpora
-       * @description Corpus ids available on this backend.
+       * @description Corpus ids in the Corpus Workbench registry of this backend; with `exclude_undefined_corpora`, without those whose data cannot be read.
        * @example [
        *       "romi",
        *       "parole"
@@ -2872,7 +2938,7 @@ export interface components {
       corpora: string[]
       /**
        * Protected Corpora
-       * @description Corpus ids from `corpora` that require authorization.
+       * @description Corpus ids that require authorization, also those not in `corpora`.
        * @example [
        *       "classified",
        *       "mydiary"
@@ -2997,13 +3063,33 @@ export interface components {
        * @description CQP query for set 1.
        * @example [pos="NN"]
        */
-      set1_cqp: string
+      set1_cqp?: string
       /**
        * Set2 Cqp
        * @description CQP query for set 2.
        * @example [pos="NN"]
        */
-      set2_cqp: string
+      set2_cqp?: string
+      /**
+       * Set1 Query
+       * @description One query in an explicitly selected alternative language. Mutually exclusive with CQP queries.
+       */
+      set1_query?: string
+      /**
+       * Set1 Query Language
+       * @description Query language for the alternative query. Required when an alternative query is supplied.
+       */
+      set1_query_language?: string
+      /**
+       * Set2 Query
+       * @description One query in an explicitly selected alternative language. Mutually exclusive with CQP queries.
+       */
+      set2_query?: string
+      /**
+       * Set2 Query Language
+       * @description Query language for the alternative query. Required when an alternative query is supplied.
+       */
+      set2_query_language?: string
       /**
        * Set1 Corpora
        * @description Corpora for set 1.
@@ -3292,7 +3378,7 @@ export interface components {
     }
     /**
      * OptimizeResponse
-     * @description Response model for `/optimize` route.
+     * @description Response model for `/query/optimize` route.
      */
     OptimizeResponse: {
       /**
@@ -3815,15 +3901,15 @@ export interface components {
       strategy: components["schemas"]["TimeStrategy"]
       /**
        * Date From
-       * @description Start date/time for filtering, inclusive. Must be used together with `date_to`. Accepted formats: YYYYMMDDHHMMSS, YYYYMMDD, YYYY-MM-DD HH:MM:SS, or YYYY-MM-DD.
-       * @example 20200101000000
+       * @description Start date/time for filtering, inclusive. Must be used together with `date_to`. Accepted formats: YYYY-MM-DDTHH:MM:SS, YYYY-MM-DD HH:MM:SS, YYYY-MM-DD, YYYYMMDDHHMMSS, or YYYYMMDD.
+       * @example 2020-01-01T00:00:00
        * @example 2020-01-01
        */
       date_from?: string
       /**
        * Date To
-       * @description End date/time for filtering, inclusive. Must be used together with `date_from`. Accepted formats: YYYYMMDDHHMMSS, YYYYMMDD, YYYY-MM-DD HH:MM:SS, or YYYY-MM-DD.
-       * @example 20201231235959
+       * @description End date/time for filtering, inclusive. Must be used together with `date_from`. Accepted formats: YYYY-MM-DDTHH:MM:SS, YYYY-MM-DD HH:MM:SS, YYYY-MM-DD, YYYYMMDDHHMMSS, or YYYYMMDD.
+       * @example 2020-12-31T23:59:59
        * @example 2020-12-31
        */
       date_to?: string
@@ -4172,7 +4258,7 @@ export interface operations {
   get_info: {
     parameters: {
       query?: {
-        /** @description Whether to use caching for the request. */
+        /** @description Whether to use server caching for the request. Setting this to false bypasses caching only when ALLOW_CACHE_BYPASS is enabled on the server (disabled by default). */
         cache?: boolean
         /** @description Whether to include debug information in responses. */
         debug?: boolean
@@ -4180,6 +4266,8 @@ export interface operations {
         indent?: number
         /** @description Whether to return an `application/x-ndjson` event stream instead of one JSON object. Each line is a complete `progress`, `result`, `error`, `keepalive`, or `complete` event. Not every route emits progress events. */
         stream?: boolean
+        /** @description Whether to leave out of `corpora` and `protected_corpora` the corpora that have a registry file but whose data Corpus Workbench cannot read. Protected corpora without a registry file are kept. The check selects every corpus in CQP, which makes the request slower when there are many corpora, so it is disabled by default. The result is cached if caching is enabled, and the cached result is updated only when the cache is refreshed after a registry or `.info` file has changed. */
+        exclude_undefined_corpora?: boolean
       }
       header?: never
       path?: never
@@ -4220,6 +4308,58 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description Configured rate limit exceeded (20/second;300/minute). */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": {
+            /**
+             * Code
+             * @description Stable Korp machine-readable error identifier.
+             */
+            code: string
+            /**
+             * Title
+             * @description Short human-readable summary of the problem type.
+             */
+            title: string
+            /**
+             * Status
+             * @description HTTP status associated with the error.
+             */
+            status: number
+            /**
+             * Detail
+             * @description Human-readable details about this occurrence of the problem.
+             */
+            detail: string
+            /**
+             * Field
+             * @description Related request field, when known.
+             * @default null
+             */
+            field: string
+            /**
+             * Errors
+             * @description Structured parameter errors supplied when request validation fails.
+             * @default null
+             */
+            errors: {
+              [key: string]: unknown
+            }[]
+            /**
+             * Traceback
+             * @description Traceback lines, included only when server-side traceback exposure and request debug mode are enabled.
+             * @default null
+             */
+            traceback: string[]
+          }
+        }
+      }
       /** @description Unexpected server error before the response started. */
       500: {
         headers: {
@@ -4245,7 +4385,9 @@ export interface operations {
       query: {
         /** @description Corpus ids to query. Corpus ids are case-insensitive and normalized to lowercase. */
         corpora: string[]
-        /** @description Whether to use caching for the request. */
+        /** @description Whether to list undefined corpora in `undefined_corpora` and return information about the other requested corpora, instead of returning an error if any requested corpus is undefined. A corpus is undefined if it has no registry file, if Corpus Workbench cannot read its data or if its id is not valid in CQP. */
+        report_undefined_corpora?: boolean
+        /** @description Whether to use server caching for the request. Setting this to false bypasses caching only when ALLOW_CACHE_BYPASS is enabled on the server (disabled by default). */
         cache?: boolean
         /** @description Whether to include debug information in responses. */
         debug?: boolean
@@ -4293,6 +4435,58 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description Configured rate limit exceeded (20/second;300/minute). */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": {
+            /**
+             * Code
+             * @description Stable Korp machine-readable error identifier.
+             */
+            code: string
+            /**
+             * Title
+             * @description Short human-readable summary of the problem type.
+             */
+            title: string
+            /**
+             * Status
+             * @description HTTP status associated with the error.
+             */
+            status: number
+            /**
+             * Detail
+             * @description Human-readable details about this occurrence of the problem.
+             */
+            detail: string
+            /**
+             * Field
+             * @description Related request field, when known.
+             * @default null
+             */
+            field: string
+            /**
+             * Errors
+             * @description Structured parameter errors supplied when request validation fails.
+             * @default null
+             */
+            errors: {
+              [key: string]: unknown
+            }[]
+            /**
+             * Traceback
+             * @description Traceback lines, included only when server-side traceback exposure and request debug mode are enabled.
+             * @default null
+             */
+            traceback: string[]
+          }
+        }
+      }
       /** @description Unexpected server error before the response started. */
       500: {
         headers: {
@@ -4316,7 +4510,7 @@ export interface operations {
   post_corpora_info: {
     parameters: {
       query?: {
-        /** @description Whether to use caching for the request. */
+        /** @description Whether to use server caching for the request. Setting this to false bypasses caching only when ALLOW_CACHE_BYPASS is enabled on the server (disabled by default). */
         cache?: boolean
         /** @description Whether to include debug information in responses. */
         debug?: boolean
@@ -4368,6 +4562,58 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description Configured rate limit exceeded (20/second;300/minute). */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": {
+            /**
+             * Code
+             * @description Stable Korp machine-readable error identifier.
+             */
+            code: string
+            /**
+             * Title
+             * @description Short human-readable summary of the problem type.
+             */
+            title: string
+            /**
+             * Status
+             * @description HTTP status associated with the error.
+             */
+            status: number
+            /**
+             * Detail
+             * @description Human-readable details about this occurrence of the problem.
+             */
+            detail: string
+            /**
+             * Field
+             * @description Related request field, when known.
+             * @default null
+             */
+            field: string
+            /**
+             * Errors
+             * @description Structured parameter errors supplied when request validation fails.
+             * @default null
+             */
+            errors: {
+              [key: string]: unknown
+            }[]
+            /**
+             * Traceback
+             * @description Traceback lines, included only when server-side traceback exposure and request debug mode are enabled.
+             * @default null
+             */
+            traceback: string[]
+          }
+        }
+      }
       /** @description Unexpected server error before the response started. */
       500: {
         headers: {
@@ -4403,7 +4649,7 @@ export interface operations {
         include_combined?: boolean
         /** @description Set-valued CWB attributes to split on `|` before collecting values. */
         split?: string[]
-        /** @description Whether to use caching for the request. */
+        /** @description Whether to use server caching for the request. Setting this to false bypasses caching only when ALLOW_CACHE_BYPASS is enabled on the server (disabled by default). */
         cache?: boolean
         /** @description Whether to include debug information in responses. */
         debug?: boolean
@@ -4460,6 +4706,58 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description Configured rate limit exceeded (10/second;120/minute). */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": {
+            /**
+             * Code
+             * @description Stable Korp machine-readable error identifier.
+             */
+            code: string
+            /**
+             * Title
+             * @description Short human-readable summary of the problem type.
+             */
+            title: string
+            /**
+             * Status
+             * @description HTTP status associated with the error.
+             */
+            status: number
+            /**
+             * Detail
+             * @description Human-readable details about this occurrence of the problem.
+             */
+            detail: string
+            /**
+             * Field
+             * @description Related request field, when known.
+             * @default null
+             */
+            field: string
+            /**
+             * Errors
+             * @description Structured parameter errors supplied when request validation fails.
+             * @default null
+             */
+            errors: {
+              [key: string]: unknown
+            }[]
+            /**
+             * Traceback
+             * @description Traceback lines, included only when server-side traceback exposure and request debug mode are enabled.
+             * @default null
+             */
+            traceback: string[]
+          }
+        }
+      }
       /** @description Unexpected server error before the response started. */
       500: {
         headers: {
@@ -4483,7 +4781,7 @@ export interface operations {
   post_attribute_values: {
     parameters: {
       query?: {
-        /** @description Whether to use caching for the request. */
+        /** @description Whether to use server caching for the request. Setting this to false bypasses caching only when ALLOW_CACHE_BYPASS is enabled on the server (disabled by default). */
         cache?: boolean
         /** @description Whether to include debug information in responses. */
         debug?: boolean
@@ -4544,6 +4842,58 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description Configured rate limit exceeded (10/second;120/minute). */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": {
+            /**
+             * Code
+             * @description Stable Korp machine-readable error identifier.
+             */
+            code: string
+            /**
+             * Title
+             * @description Short human-readable summary of the problem type.
+             */
+            title: string
+            /**
+             * Status
+             * @description HTTP status associated with the error.
+             */
+            status: number
+            /**
+             * Detail
+             * @description Human-readable details about this occurrence of the problem.
+             */
+            detail: string
+            /**
+             * Field
+             * @description Related request field, when known.
+             * @default null
+             */
+            field: string
+            /**
+             * Errors
+             * @description Structured parameter errors supplied when request validation fails.
+             * @default null
+             */
+            errors: {
+              [key: string]: unknown
+            }[]
+            /**
+             * Traceback
+             * @description Traceback lines, included only when server-side traceback exposure and request debug mode are enabled.
+             * @default null
+             */
+            traceback: string[]
+          }
+        }
+      }
       /** @description Unexpected server error before the response started. */
       500: {
         headers: {
@@ -4571,7 +4921,7 @@ export interface operations {
         mode?: string
         /** @description Corpora to include. Overrides normal mode membership; in protected modes, only narrows the user grants. */
         corpora?: string[]
-        /** @description Whether to use caching for the request. */
+        /** @description Whether to use server caching for the request. Setting this to false bypasses caching only when ALLOW_CACHE_BYPASS is enabled on the server (disabled by default). */
         cache?: boolean
         /** @description Whether to include debug information in responses. */
         debug?: boolean
@@ -4642,7 +4992,7 @@ export interface operations {
   post_corpora_config: {
     parameters: {
       query?: {
-        /** @description Whether to use caching for the request. */
+        /** @description Whether to use server caching for the request. Setting this to false bypasses caching only when ALLOW_CACHE_BYPASS is enabled on the server (disabled by default). */
         cache?: boolean
         /** @description Whether to include debug information in responses. */
         debug?: boolean
@@ -4720,7 +5070,11 @@ export interface operations {
         /** @description Corpus ids to query. Corpus ids are case-insensitive and normalized to lowercase. */
         corpora: string[]
         /** @description CQP query or queries to run. Repeat the `cqp` parameter to perform several queries in sequence; each query is executed on the result of the previous query, in the order it appears in the request. */
-        cqp: string[]
+        cqp?: string[]
+        /** @description One or more queries in explicitly selected alternative languages. Mutually exclusive with CQP queries. Repeat for multiple values. */
+        query?: string[]
+        /** @description Query languages for the alternative query parameters. One value applies to all queries; otherwise supply one per query in order. Repeat for multiple values. */
+        query_language?: string[]
         /** @description Number of matching rows to skip before returning results. */
         offset?: number
         /** @description Maximum number of matching rows to return. */
@@ -4767,7 +5121,7 @@ export interface operations {
         expand_prequeries?: boolean
         /** @description The `pagination_state` value returned by an earlier page of the same query. Pass it back unchanged when requesting later pages to reuse cached hit-distribution data across corpora. */
         pagination_state?: string
-        /** @description Whether to use caching for the request. */
+        /** @description Whether to use server caching for the request. Setting this to false bypasses caching only when ALLOW_CACHE_BYPASS is enabled on the server (disabled by default). */
         cache?: boolean
         /** @description Whether to include debug information in responses. */
         debug?: boolean
@@ -4824,6 +5178,58 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description Configured rate limit exceeded (5/second;30/minute;720/hour). */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": {
+            /**
+             * Code
+             * @description Stable Korp machine-readable error identifier.
+             */
+            code: string
+            /**
+             * Title
+             * @description Short human-readable summary of the problem type.
+             */
+            title: string
+            /**
+             * Status
+             * @description HTTP status associated with the error.
+             */
+            status: number
+            /**
+             * Detail
+             * @description Human-readable details about this occurrence of the problem.
+             */
+            detail: string
+            /**
+             * Field
+             * @description Related request field, when known.
+             * @default null
+             */
+            field: string
+            /**
+             * Errors
+             * @description Structured parameter errors supplied when request validation fails.
+             * @default null
+             */
+            errors: {
+              [key: string]: unknown
+            }[]
+            /**
+             * Traceback
+             * @description Traceback lines, included only when server-side traceback exposure and request debug mode are enabled.
+             * @default null
+             */
+            traceback: string[]
+          }
+        }
+      }
       /** @description Unexpected server error before the response started. */
       500: {
         headers: {
@@ -4847,7 +5253,7 @@ export interface operations {
   post_concordance: {
     parameters: {
       query?: {
-        /** @description Whether to use caching for the request. */
+        /** @description Whether to use server caching for the request. Setting this to false bypasses caching only when ALLOW_CACHE_BYPASS is enabled on the server (disabled by default). */
         cache?: boolean
         /** @description Whether to include debug information in responses. */
         debug?: boolean
@@ -4908,6 +5314,58 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description Configured rate limit exceeded (5/second;30/minute;720/hour). */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": {
+            /**
+             * Code
+             * @description Stable Korp machine-readable error identifier.
+             */
+            code: string
+            /**
+             * Title
+             * @description Short human-readable summary of the problem type.
+             */
+            title: string
+            /**
+             * Status
+             * @description HTTP status associated with the error.
+             */
+            status: number
+            /**
+             * Detail
+             * @description Human-readable details about this occurrence of the problem.
+             */
+            detail: string
+            /**
+             * Field
+             * @description Related request field, when known.
+             * @default null
+             */
+            field: string
+            /**
+             * Errors
+             * @description Structured parameter errors supplied when request validation fails.
+             * @default null
+             */
+            errors: {
+              [key: string]: unknown
+            }[]
+            /**
+             * Traceback
+             * @description Traceback lines, included only when server-side traceback exposure and request debug mode are enabled.
+             * @default null
+             */
+            traceback: string[]
+          }
+        }
+      }
       /** @description Unexpected server error before the response started. */
       500: {
         headers: {
@@ -4934,7 +5392,11 @@ export interface operations {
         /** @description Corpus ids to query. Corpus ids are case-insensitive and normalized to lowercase. */
         corpora: string[]
         /** @description CQP query or queries to run. Repeat the `cqp` parameter to perform several queries in sequence; each query is executed on the result of the previous query, in the order it appears in the request. */
-        cqp: string[]
+        cqp?: string[]
+        /** @description One or more queries in explicitly selected alternative languages. Mutually exclusive with CQP queries. Repeat for multiple values. */
+        query?: string[]
+        /** @description Query languages for the alternative query parameters. One value applies to all queries; otherwise supply one per query in order. Repeat for multiple values. */
+        query_language?: string[]
         /** @description CWB attributes to include with each returned token. Positional attributes represent token annotations; structural attributes requested here are returned as inline structural annotations. `word` is always included, even when it is not listed. */
         attributes?: string[]
         /** @description Structural CWB attributes (usually sentence or document annotations) to include for each KWIC row. These are returned in the row-level `structs` object when available. */
@@ -4957,7 +5419,7 @@ export interface operations {
         right_context?: string[]
         /** @description When several `cqp` parameters are supplied, choose whether each intermediate result should be expanded to its containing `within` context before the next query is executed. Enabled by default; disabling it runs the next query only on the exact tokens matched by the previous query. */
         expand_prequeries?: boolean
-        /** @description Whether to use caching for the request. */
+        /** @description Whether to use server caching for the request. Setting this to false bypasses caching only when ALLOW_CACHE_BYPASS is enabled on the server (disabled by default). */
         cache?: boolean
         /** @description Whether to include debug information in responses. */
         debug?: boolean
@@ -5014,6 +5476,58 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description Configured rate limit exceeded (5/second;30/minute). */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": {
+            /**
+             * Code
+             * @description Stable Korp machine-readable error identifier.
+             */
+            code: string
+            /**
+             * Title
+             * @description Short human-readable summary of the problem type.
+             */
+            title: string
+            /**
+             * Status
+             * @description HTTP status associated with the error.
+             */
+            status: number
+            /**
+             * Detail
+             * @description Human-readable details about this occurrence of the problem.
+             */
+            detail: string
+            /**
+             * Field
+             * @description Related request field, when known.
+             * @default null
+             */
+            field: string
+            /**
+             * Errors
+             * @description Structured parameter errors supplied when request validation fails.
+             * @default null
+             */
+            errors: {
+              [key: string]: unknown
+            }[]
+            /**
+             * Traceback
+             * @description Traceback lines, included only when server-side traceback exposure and request debug mode are enabled.
+             * @default null
+             */
+            traceback: string[]
+          }
+        }
+      }
       /** @description Unexpected server error before the response started. */
       500: {
         headers: {
@@ -5037,7 +5551,7 @@ export interface operations {
   post_concordance_sample: {
     parameters: {
       query?: {
-        /** @description Whether to use caching for the request. */
+        /** @description Whether to use server caching for the request. Setting this to false bypasses caching only when ALLOW_CACHE_BYPASS is enabled on the server (disabled by default). */
         cache?: boolean
         /** @description Whether to include debug information in responses. */
         debug?: boolean
@@ -5098,6 +5612,58 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description Configured rate limit exceeded (5/second;30/minute). */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": {
+            /**
+             * Code
+             * @description Stable Korp machine-readable error identifier.
+             */
+            code: string
+            /**
+             * Title
+             * @description Short human-readable summary of the problem type.
+             */
+            title: string
+            /**
+             * Status
+             * @description HTTP status associated with the error.
+             */
+            status: number
+            /**
+             * Detail
+             * @description Human-readable details about this occurrence of the problem.
+             */
+            detail: string
+            /**
+             * Field
+             * @description Related request field, when known.
+             * @default null
+             */
+            field: string
+            /**
+             * Errors
+             * @description Structured parameter errors supplied when request validation fails.
+             * @default null
+             */
+            errors: {
+              [key: string]: unknown
+            }[]
+            /**
+             * Traceback
+             * @description Traceback lines, included only when server-side traceback exposure and request debug mode are enabled.
+             * @default null
+             */
+            traceback: string[]
+          }
+        }
+      }
       /** @description Unexpected server error before the response started. */
       500: {
         headers: {
@@ -5124,7 +5690,11 @@ export interface operations {
         /** @description Corpus ids to query. Corpus ids are case-insensitive and normalized to lowercase. */
         corpora: string[]
         /** @description CQP query or queries to run. Repeat the `cqp` parameter to perform several queries in sequence; each query is executed on the result of the previous query, in the order it appears in the request. */
-        cqp: string[]
+        cqp?: string[]
+        /** @description One or more queries in explicitly selected alternative languages. Mutually exclusive with CQP queries. Repeat for multiple values. */
+        query?: string[]
+        /** @description Query languages for the alternative query parameters. One value applies to all queries; otherwise supply one per query in order. Repeat for multiple values. */
+        query_language?: string[]
         /** @description CQP subqueries to perform over the final main-query result. Repeat the `subcqp` parameter to provide multiple subqueries. */
         subcqp?: string[]
         /** @description Positional CWB attributes (token annotations) to group results by. Defaults to `word` if neither `group_by` nor `group_by_struct` is supplied. */
@@ -5155,7 +5725,7 @@ export interface operations {
         include_combined?: boolean
         /** @description Whether to include separate results for each selected corpus in the `corpora` field. */
         include_per_corpus?: boolean
-        /** @description Whether to use caching for the request. */
+        /** @description Whether to use server caching for the request. Setting this to false bypasses caching only when ALLOW_CACHE_BYPASS is enabled on the server (disabled by default). */
         cache?: boolean
         /** @description Whether to include debug information in responses. */
         debug?: boolean
@@ -5212,6 +5782,58 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description Configured rate limit exceeded (5/second;30/minute). */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": {
+            /**
+             * Code
+             * @description Stable Korp machine-readable error identifier.
+             */
+            code: string
+            /**
+             * Title
+             * @description Short human-readable summary of the problem type.
+             */
+            title: string
+            /**
+             * Status
+             * @description HTTP status associated with the error.
+             */
+            status: number
+            /**
+             * Detail
+             * @description Human-readable details about this occurrence of the problem.
+             */
+            detail: string
+            /**
+             * Field
+             * @description Related request field, when known.
+             * @default null
+             */
+            field: string
+            /**
+             * Errors
+             * @description Structured parameter errors supplied when request validation fails.
+             * @default null
+             */
+            errors: {
+              [key: string]: unknown
+            }[]
+            /**
+             * Traceback
+             * @description Traceback lines, included only when server-side traceback exposure and request debug mode are enabled.
+             * @default null
+             */
+            traceback: string[]
+          }
+        }
+      }
       /** @description Unexpected server error before the response started. */
       500: {
         headers: {
@@ -5235,7 +5857,7 @@ export interface operations {
   post_frequencies: {
     parameters: {
       query?: {
-        /** @description Whether to use caching for the request. */
+        /** @description Whether to use server caching for the request. Setting this to false bypasses caching only when ALLOW_CACHE_BYPASS is enabled on the server (disabled by default). */
         cache?: boolean
         /** @description Whether to include debug information in responses. */
         debug?: boolean
@@ -5296,6 +5918,58 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description Configured rate limit exceeded (5/second;30/minute). */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": {
+            /**
+             * Code
+             * @description Stable Korp machine-readable error identifier.
+             */
+            code: string
+            /**
+             * Title
+             * @description Short human-readable summary of the problem type.
+             */
+            title: string
+            /**
+             * Status
+             * @description HTTP status associated with the error.
+             */
+            status: number
+            /**
+             * Detail
+             * @description Human-readable details about this occurrence of the problem.
+             */
+            detail: string
+            /**
+             * Field
+             * @description Related request field, when known.
+             * @default null
+             */
+            field: string
+            /**
+             * Errors
+             * @description Structured parameter errors supplied when request validation fails.
+             * @default null
+             */
+            errors: {
+              [key: string]: unknown
+            }[]
+            /**
+             * Traceback
+             * @description Traceback lines, included only when server-side traceback exposure and request debug mode are enabled.
+             * @default null
+             */
+            traceback: string[]
+          }
+        }
+      }
       /** @description Unexpected server error before the response started. */
       500: {
         headers: {
@@ -5349,7 +6023,7 @@ export interface operations {
         include_combined?: boolean
         /** @description Whether to include separate results for each selected corpus in the `corpora` field. */
         include_per_corpus?: boolean
-        /** @description Whether to use caching for the request. */
+        /** @description Whether to use server caching for the request. Setting this to false bypasses caching only when ALLOW_CACHE_BYPASS is enabled on the server (disabled by default). */
         cache?: boolean
         /** @description Whether to include debug information in responses. */
         debug?: boolean
@@ -5406,6 +6080,58 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description Configured rate limit exceeded (5/second;30/minute). */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": {
+            /**
+             * Code
+             * @description Stable Korp machine-readable error identifier.
+             */
+            code: string
+            /**
+             * Title
+             * @description Short human-readable summary of the problem type.
+             */
+            title: string
+            /**
+             * Status
+             * @description HTTP status associated with the error.
+             */
+            status: number
+            /**
+             * Detail
+             * @description Human-readable details about this occurrence of the problem.
+             */
+            detail: string
+            /**
+             * Field
+             * @description Related request field, when known.
+             * @default null
+             */
+            field: string
+            /**
+             * Errors
+             * @description Structured parameter errors supplied when request validation fails.
+             * @default null
+             */
+            errors: {
+              [key: string]: unknown
+            }[]
+            /**
+             * Traceback
+             * @description Traceback lines, included only when server-side traceback exposure and request debug mode are enabled.
+             * @default null
+             */
+            traceback: string[]
+          }
+        }
+      }
       /** @description Unexpected server error before the response started. */
       500: {
         headers: {
@@ -5429,7 +6155,7 @@ export interface operations {
   post_corpus_frequencies: {
     parameters: {
       query?: {
-        /** @description Whether to use caching for the request. */
+        /** @description Whether to use server caching for the request. Setting this to false bypasses caching only when ALLOW_CACHE_BYPASS is enabled on the server (disabled by default). */
         cache?: boolean
         /** @description Whether to include debug information in responses. */
         debug?: boolean
@@ -5490,6 +6216,58 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description Configured rate limit exceeded (5/second;30/minute). */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": {
+            /**
+             * Code
+             * @description Stable Korp machine-readable error identifier.
+             */
+            code: string
+            /**
+             * Title
+             * @description Short human-readable summary of the problem type.
+             */
+            title: string
+            /**
+             * Status
+             * @description HTTP status associated with the error.
+             */
+            status: number
+            /**
+             * Detail
+             * @description Human-readable details about this occurrence of the problem.
+             */
+            detail: string
+            /**
+             * Field
+             * @description Related request field, when known.
+             * @default null
+             */
+            field: string
+            /**
+             * Errors
+             * @description Structured parameter errors supplied when request validation fails.
+             * @default null
+             */
+            errors: {
+              [key: string]: unknown
+            }[]
+            /**
+             * Traceback
+             * @description Traceback lines, included only when server-side traceback exposure and request debug mode are enabled.
+             * @default null
+             */
+            traceback: string[]
+          }
+        }
+      }
       /** @description Unexpected server error before the response started. */
       500: {
         headers: {
@@ -5516,7 +6294,11 @@ export interface operations {
         /** @description Corpus ids to query. Corpus ids are case-insensitive and normalized to lowercase. */
         corpora: string[]
         /** @description CQP query or queries to run. Repeat the `cqp` parameter to perform several queries in sequence; each query is executed on the result of the previous query, in the order it appears in the request. */
-        cqp: string[]
+        cqp?: string[]
+        /** @description One or more queries in explicitly selected alternative languages. Mutually exclusive with CQP queries. Repeat for multiple values. */
+        query?: string[]
+        /** @description Query languages for the alternative query parameters. One value applies to all queries; otherwise supply one per query in order. Repeat for multiple values. */
+        query_language?: string[]
         /** @description CQP subqueries to perform over the final main-query result. Repeat the `subcqp` parameter to provide multiple subqueries. */
         subcqp?: string[]
         /** @description Per-corpus structural unit that query matches must stay inside, overriding `default_within` for the specified corpora. Each value uses `CORPUS:structure`. */
@@ -5527,9 +6309,9 @@ export interface operations {
         expand_prequeries?: boolean
         /** @description Time resolution for returned buckets: `year`, `month`, `day`, `hour`, `minute`, or `second`. */
         granularity?: components["schemas"]["Granularity"]
-        /** @description Start date/time for filtering, inclusive. Must be used together with `date_to`. Accepted formats: YYYYMMDDHHMMSS, YYYYMMDD, YYYY-MM-DD HH:MM:SS, or YYYY-MM-DD. */
+        /** @description Start date/time for filtering, inclusive. Must be used together with `date_to`. Accepted formats: YYYY-MM-DDTHH:MM:SS, YYYY-MM-DD HH:MM:SS, YYYY-MM-DD, YYYYMMDDHHMMSS, or YYYYMMDD. */
         date_from?: string
-        /** @description End date/time for filtering, inclusive. Must be used together with `date_from`. Accepted formats: YYYYMMDDHHMMSS, YYYYMMDD, YYYY-MM-DD HH:MM:SS, or YYYY-MM-DD. */
+        /** @description End date/time for filtering, inclusive. Must be used together with `date_from`. Accepted formats: YYYY-MM-DDTHH:MM:SS, YYYY-MM-DD HH:MM:SS, YYYY-MM-DD, YYYYMMDDHHMMSS, or YYYYMMDD. */
         date_to?: string
         /** @description Date-span matching strategy for time-based routes. `some_overlaps` includes material when either the material span contains the result period or the result period contains the material span; `all_overlaps` includes any material span that overlaps the result period; `strict` includes only material spans contained by the result period. */
         strategy?: components["schemas"]["TimeStrategy"]
@@ -5537,7 +6319,7 @@ export interface operations {
         include_combined?: boolean
         /** @description Whether to include separate results for each selected corpus in the `corpora` field. */
         include_per_corpus?: boolean
-        /** @description Whether to use caching for the request. */
+        /** @description Whether to use server caching for the request. Setting this to false bypasses caching only when ALLOW_CACHE_BYPASS is enabled on the server (disabled by default). */
         cache?: boolean
         /** @description Whether to include debug information in responses. */
         debug?: boolean
@@ -5594,6 +6376,58 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description Configured rate limit exceeded (5/second;30/minute). */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": {
+            /**
+             * Code
+             * @description Stable Korp machine-readable error identifier.
+             */
+            code: string
+            /**
+             * Title
+             * @description Short human-readable summary of the problem type.
+             */
+            title: string
+            /**
+             * Status
+             * @description HTTP status associated with the error.
+             */
+            status: number
+            /**
+             * Detail
+             * @description Human-readable details about this occurrence of the problem.
+             */
+            detail: string
+            /**
+             * Field
+             * @description Related request field, when known.
+             * @default null
+             */
+            field: string
+            /**
+             * Errors
+             * @description Structured parameter errors supplied when request validation fails.
+             * @default null
+             */
+            errors: {
+              [key: string]: unknown
+            }[]
+            /**
+             * Traceback
+             * @description Traceback lines, included only when server-side traceback exposure and request debug mode are enabled.
+             * @default null
+             */
+            traceback: string[]
+          }
+        }
+      }
       /** @description Unexpected server error before the response started. */
       500: {
         headers: {
@@ -5617,7 +6451,7 @@ export interface operations {
   post_frequencies_time: {
     parameters: {
       query?: {
-        /** @description Whether to use caching for the request. */
+        /** @description Whether to use server caching for the request. Setting this to false bypasses caching only when ALLOW_CACHE_BYPASS is enabled on the server (disabled by default). */
         cache?: boolean
         /** @description Whether to include debug information in responses. */
         debug?: boolean
@@ -5678,6 +6512,58 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description Configured rate limit exceeded (5/second;30/minute). */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": {
+            /**
+             * Code
+             * @description Stable Korp machine-readable error identifier.
+             */
+            code: string
+            /**
+             * Title
+             * @description Short human-readable summary of the problem type.
+             */
+            title: string
+            /**
+             * Status
+             * @description HTTP status associated with the error.
+             */
+            status: number
+            /**
+             * Detail
+             * @description Human-readable details about this occurrence of the problem.
+             */
+            detail: string
+            /**
+             * Field
+             * @description Related request field, when known.
+             * @default null
+             */
+            field: string
+            /**
+             * Errors
+             * @description Structured parameter errors supplied when request validation fails.
+             * @default null
+             */
+            errors: {
+              [key: string]: unknown
+            }[]
+            /**
+             * Traceback
+             * @description Traceback lines, included only when server-side traceback exposure and request debug mode are enabled.
+             * @default null
+             */
+            traceback: string[]
+          }
+        }
+      }
       /** @description Unexpected server error before the response started. */
       500: {
         headers: {
@@ -5711,11 +6597,11 @@ export interface operations {
         include_per_corpus?: boolean
         /** @description Date-span matching strategy for time-based routes. `some_overlaps` includes material when either the material span contains the result period or the result period contains the material span; `all_overlaps` includes any material span that overlaps the result period; `strict` includes only material spans contained by the result period. */
         strategy?: components["schemas"]["TimeStrategy"]
-        /** @description Start date/time for filtering, inclusive. Must be used together with `date_to`. Accepted formats: YYYYMMDDHHMMSS, YYYYMMDD, YYYY-MM-DD HH:MM:SS, or YYYY-MM-DD. */
+        /** @description Start date/time for filtering, inclusive. Must be used together with `date_to`. Accepted formats: YYYY-MM-DDTHH:MM:SS, YYYY-MM-DD HH:MM:SS, YYYY-MM-DD, YYYYMMDDHHMMSS, or YYYYMMDD. */
         date_from?: string
-        /** @description End date/time for filtering, inclusive. Must be used together with `date_from`. Accepted formats: YYYYMMDDHHMMSS, YYYYMMDD, YYYY-MM-DD HH:MM:SS, or YYYY-MM-DD. */
+        /** @description End date/time for filtering, inclusive. Must be used together with `date_from`. Accepted formats: YYYY-MM-DDTHH:MM:SS, YYYY-MM-DD HH:MM:SS, YYYY-MM-DD, YYYYMMDDHHMMSS, or YYYYMMDD. */
         date_to?: string
-        /** @description Whether to use caching for the request. */
+        /** @description Whether to use server caching for the request. Setting this to false bypasses caching only when ALLOW_CACHE_BYPASS is enabled on the server (disabled by default). */
         cache?: boolean
         /** @description Whether to include debug information in responses. */
         debug?: boolean
@@ -5763,6 +6649,58 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description Configured rate limit exceeded (10/second;120/minute). */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": {
+            /**
+             * Code
+             * @description Stable Korp machine-readable error identifier.
+             */
+            code: string
+            /**
+             * Title
+             * @description Short human-readable summary of the problem type.
+             */
+            title: string
+            /**
+             * Status
+             * @description HTTP status associated with the error.
+             */
+            status: number
+            /**
+             * Detail
+             * @description Human-readable details about this occurrence of the problem.
+             */
+            detail: string
+            /**
+             * Field
+             * @description Related request field, when known.
+             * @default null
+             */
+            field: string
+            /**
+             * Errors
+             * @description Structured parameter errors supplied when request validation fails.
+             * @default null
+             */
+            errors: {
+              [key: string]: unknown
+            }[]
+            /**
+             * Traceback
+             * @description Traceback lines, included only when server-side traceback exposure and request debug mode are enabled.
+             * @default null
+             */
+            traceback: string[]
+          }
+        }
+      }
       /** @description Unexpected server error before the response started. */
       500: {
         headers: {
@@ -5786,7 +6724,7 @@ export interface operations {
   post_token_distribution: {
     parameters: {
       query?: {
-        /** @description Whether to use caching for the request. */
+        /** @description Whether to use server caching for the request. Setting this to false bypasses caching only when ALLOW_CACHE_BYPASS is enabled on the server (disabled by default). */
         cache?: boolean
         /** @description Whether to include debug information in responses. */
         debug?: boolean
@@ -5838,6 +6776,58 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description Configured rate limit exceeded (10/second;120/minute). */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": {
+            /**
+             * Code
+             * @description Stable Korp machine-readable error identifier.
+             */
+            code: string
+            /**
+             * Title
+             * @description Short human-readable summary of the problem type.
+             */
+            title: string
+            /**
+             * Status
+             * @description HTTP status associated with the error.
+             */
+            status: number
+            /**
+             * Detail
+             * @description Human-readable details about this occurrence of the problem.
+             */
+            detail: string
+            /**
+             * Field
+             * @description Related request field, when known.
+             * @default null
+             */
+            field: string
+            /**
+             * Errors
+             * @description Structured parameter errors supplied when request validation fails.
+             * @default null
+             */
+            errors: {
+              [key: string]: unknown
+            }[]
+            /**
+             * Traceback
+             * @description Traceback lines, included only when server-side traceback exposure and request debug mode are enabled.
+             * @default null
+             */
+            traceback: string[]
+          }
+        }
+      }
       /** @description Unexpected server error before the response started. */
       500: {
         headers: {
@@ -5862,9 +6852,17 @@ export interface operations {
     parameters: {
       query: {
         /** @description CQP query for set 1. */
-        set1_cqp: string
+        set1_cqp?: string
         /** @description CQP query for set 2. */
-        set2_cqp: string
+        set2_cqp?: string
+        /** @description One query in an explicitly selected alternative language. Mutually exclusive with CQP queries. */
+        set1_query?: string
+        /** @description Query language for the alternative query. Required when an alternative query is supplied. */
+        set1_query_language?: string
+        /** @description One query in an explicitly selected alternative language. Mutually exclusive with CQP queries. */
+        set2_query?: string
+        /** @description Query language for the alternative query. Required when an alternative query is supplied. */
+        set2_query_language?: string
         /** @description Corpora for set 1. */
         set1_corpora: string[]
         /** @description Corpora for set 2. */
@@ -5891,7 +6889,7 @@ export interface operations {
         max_values_per_set?: string[]
         /** @description When several `cqp` parameters are supplied, choose whether each intermediate result should be expanded to its containing `within` context before the next query is executed. Enabled by default; disabling it runs the next query only on the exact tokens matched by the previous query. */
         expand_prequeries?: boolean
-        /** @description Whether to use caching for the request. */
+        /** @description Whether to use server caching for the request. Setting this to false bypasses caching only when ALLOW_CACHE_BYPASS is enabled on the server (disabled by default). */
         cache?: boolean
         /** @description Whether to include debug information in responses. */
         debug?: boolean
@@ -5948,6 +6946,58 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description Configured rate limit exceeded (5/second;20/minute). */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": {
+            /**
+             * Code
+             * @description Stable Korp machine-readable error identifier.
+             */
+            code: string
+            /**
+             * Title
+             * @description Short human-readable summary of the problem type.
+             */
+            title: string
+            /**
+             * Status
+             * @description HTTP status associated with the error.
+             */
+            status: number
+            /**
+             * Detail
+             * @description Human-readable details about this occurrence of the problem.
+             */
+            detail: string
+            /**
+             * Field
+             * @description Related request field, when known.
+             * @default null
+             */
+            field: string
+            /**
+             * Errors
+             * @description Structured parameter errors supplied when request validation fails.
+             * @default null
+             */
+            errors: {
+              [key: string]: unknown
+            }[]
+            /**
+             * Traceback
+             * @description Traceback lines, included only when server-side traceback exposure and request debug mode are enabled.
+             * @default null
+             */
+            traceback: string[]
+          }
+        }
+      }
       /** @description Unexpected server error before the response started. */
       500: {
         headers: {
@@ -5971,7 +7021,7 @@ export interface operations {
   post_log_likelihood: {
     parameters: {
       query?: {
-        /** @description Whether to use caching for the request. */
+        /** @description Whether to use server caching for the request. Setting this to false bypasses caching only when ALLOW_CACHE_BYPASS is enabled on the server (disabled by default). */
         cache?: boolean
         /** @description Whether to include debug information in responses. */
         debug?: boolean
@@ -6032,6 +7082,58 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description Configured rate limit exceeded (5/second;20/minute). */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": {
+            /**
+             * Code
+             * @description Stable Korp machine-readable error identifier.
+             */
+            code: string
+            /**
+             * Title
+             * @description Short human-readable summary of the problem type.
+             */
+            title: string
+            /**
+             * Status
+             * @description HTTP status associated with the error.
+             */
+            status: number
+            /**
+             * Detail
+             * @description Human-readable details about this occurrence of the problem.
+             */
+            detail: string
+            /**
+             * Field
+             * @description Related request field, when known.
+             * @default null
+             */
+            field: string
+            /**
+             * Errors
+             * @description Structured parameter errors supplied when request validation fails.
+             * @default null
+             */
+            errors: {
+              [key: string]: unknown
+            }[]
+            /**
+             * Traceback
+             * @description Traceback lines, included only when server-side traceback exposure and request debug mode are enabled.
+             * @default null
+             */
+            traceback: string[]
+          }
+        }
+      }
       /** @description Unexpected server error before the response started. */
       500: {
         headers: {
@@ -6059,7 +7161,7 @@ export interface operations {
         corpora: string[]
         /** @description Lexemes to look up. */
         lexemes: string[]
-        /** @description Whether to use caching for the request. */
+        /** @description Whether to use server caching for the request. Setting this to false bypasses caching only when ALLOW_CACHE_BYPASS is enabled on the server (disabled by default). */
         cache?: boolean
         /** @description Whether to include debug information in responses. */
         debug?: boolean
@@ -6107,6 +7209,58 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description Configured rate limit exceeded (10/second;120/minute). */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": {
+            /**
+             * Code
+             * @description Stable Korp machine-readable error identifier.
+             */
+            code: string
+            /**
+             * Title
+             * @description Short human-readable summary of the problem type.
+             */
+            title: string
+            /**
+             * Status
+             * @description HTTP status associated with the error.
+             */
+            status: number
+            /**
+             * Detail
+             * @description Human-readable details about this occurrence of the problem.
+             */
+            detail: string
+            /**
+             * Field
+             * @description Related request field, when known.
+             * @default null
+             */
+            field: string
+            /**
+             * Errors
+             * @description Structured parameter errors supplied when request validation fails.
+             * @default null
+             */
+            errors: {
+              [key: string]: unknown
+            }[]
+            /**
+             * Traceback
+             * @description Traceback lines, included only when server-side traceback exposure and request debug mode are enabled.
+             * @default null
+             */
+            traceback: string[]
+          }
+        }
+      }
       /** @description Unexpected server error before the response started. */
       500: {
         headers: {
@@ -6130,7 +7284,7 @@ export interface operations {
   post_lexeme_counts: {
     parameters: {
       query?: {
-        /** @description Whether to use caching for the request. */
+        /** @description Whether to use server caching for the request. Setting this to false bypasses caching only when ALLOW_CACHE_BYPASS is enabled on the server (disabled by default). */
         cache?: boolean
         /** @description Whether to include debug information in responses. */
         debug?: boolean
@@ -6180,6 +7334,58 @@ export interface operations {
         }
         content: {
           "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description Configured rate limit exceeded (10/second;120/minute). */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": {
+            /**
+             * Code
+             * @description Stable Korp machine-readable error identifier.
+             */
+            code: string
+            /**
+             * Title
+             * @description Short human-readable summary of the problem type.
+             */
+            title: string
+            /**
+             * Status
+             * @description HTTP status associated with the error.
+             */
+            status: number
+            /**
+             * Detail
+             * @description Human-readable details about this occurrence of the problem.
+             */
+            detail: string
+            /**
+             * Field
+             * @description Related request field, when known.
+             * @default null
+             */
+            field: string
+            /**
+             * Errors
+             * @description Structured parameter errors supplied when request validation fails.
+             * @default null
+             */
+            errors: {
+              [key: string]: unknown
+            }[]
+            /**
+             * Traceback
+             * @description Traceback lines, included only when server-side traceback exposure and request debug mode are enabled.
+             * @default null
+             */
+            traceback: string[]
+          }
         }
       }
       /** @description Unexpected server error before the response started. */
@@ -6233,7 +7439,7 @@ export interface operations {
         max_scope?: components["schemas"]["MaxScope"]
         /** @description Measures to include on each relation row. The relation identifiers and `sources` are always included. */
         measures?: components["schemas"]["DependencyRelationMeasure"][]
-        /** @description Whether to use caching for the request. */
+        /** @description Whether to use server caching for the request. Setting this to false bypasses caching only when ALLOW_CACHE_BYPASS is enabled on the server (disabled by default). */
         cache?: boolean
         /** @description Whether to include debug information in responses. */
         debug?: boolean
@@ -6290,6 +7496,58 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description Configured rate limit exceeded (5/second;30/minute). */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": {
+            /**
+             * Code
+             * @description Stable Korp machine-readable error identifier.
+             */
+            code: string
+            /**
+             * Title
+             * @description Short human-readable summary of the problem type.
+             */
+            title: string
+            /**
+             * Status
+             * @description HTTP status associated with the error.
+             */
+            status: number
+            /**
+             * Detail
+             * @description Human-readable details about this occurrence of the problem.
+             */
+            detail: string
+            /**
+             * Field
+             * @description Related request field, when known.
+             * @default null
+             */
+            field: string
+            /**
+             * Errors
+             * @description Structured parameter errors supplied when request validation fails.
+             * @default null
+             */
+            errors: {
+              [key: string]: unknown
+            }[]
+            /**
+             * Traceback
+             * @description Traceback lines, included only when server-side traceback exposure and request debug mode are enabled.
+             * @default null
+             */
+            traceback: string[]
+          }
+        }
+      }
       /** @description Unexpected server error before the response started. */
       500: {
         headers: {
@@ -6313,7 +7571,7 @@ export interface operations {
   post_dependency_relations: {
     parameters: {
       query?: {
-        /** @description Whether to use caching for the request. */
+        /** @description Whether to use server caching for the request. Setting this to false bypasses caching only when ALLOW_CACHE_BYPASS is enabled on the server (disabled by default). */
         cache?: boolean
         /** @description Whether to include debug information in responses. */
         debug?: boolean
@@ -6374,6 +7632,58 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description Configured rate limit exceeded (5/second;30/minute). */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": {
+            /**
+             * Code
+             * @description Stable Korp machine-readable error identifier.
+             */
+            code: string
+            /**
+             * Title
+             * @description Short human-readable summary of the problem type.
+             */
+            title: string
+            /**
+             * Status
+             * @description HTTP status associated with the error.
+             */
+            status: number
+            /**
+             * Detail
+             * @description Human-readable details about this occurrence of the problem.
+             */
+            detail: string
+            /**
+             * Field
+             * @description Related request field, when known.
+             * @default null
+             */
+            field: string
+            /**
+             * Errors
+             * @description Structured parameter errors supplied when request validation fails.
+             * @default null
+             */
+            errors: {
+              [key: string]: unknown
+            }[]
+            /**
+             * Traceback
+             * @description Traceback lines, included only when server-side traceback exposure and request debug mode are enabled.
+             * @default null
+             */
+            traceback: string[]
+          }
+        }
+      }
       /** @description Unexpected server error before the response started. */
       500: {
         headers: {
@@ -6423,7 +7733,7 @@ export interface operations {
         max_scope?: components["schemas"]["MaxScope"]
         /** @description Measures to include on each relation row. The relation identifiers and `sources` are always included. */
         measures?: components["schemas"]["DependencyRelationMeasure"][]
-        /** @description Whether to use caching for the request. */
+        /** @description Whether to use server caching for the request. Setting this to false bypasses caching only when ALLOW_CACHE_BYPASS is enabled on the server (disabled by default). */
         cache?: boolean
         /** @description Whether to include debug information in responses. */
         debug?: boolean
@@ -6480,6 +7790,58 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description Configured rate limit exceeded (5/second;30/minute). */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": {
+            /**
+             * Code
+             * @description Stable Korp machine-readable error identifier.
+             */
+            code: string
+            /**
+             * Title
+             * @description Short human-readable summary of the problem type.
+             */
+            title: string
+            /**
+             * Status
+             * @description HTTP status associated with the error.
+             */
+            status: number
+            /**
+             * Detail
+             * @description Human-readable details about this occurrence of the problem.
+             */
+            detail: string
+            /**
+             * Field
+             * @description Related request field, when known.
+             * @default null
+             */
+            field: string
+            /**
+             * Errors
+             * @description Structured parameter errors supplied when request validation fails.
+             * @default null
+             */
+            errors: {
+              [key: string]: unknown
+            }[]
+            /**
+             * Traceback
+             * @description Traceback lines, included only when server-side traceback exposure and request debug mode are enabled.
+             * @default null
+             */
+            traceback: string[]
+          }
+        }
+      }
       /** @description Unexpected server error before the response started. */
       500: {
         headers: {
@@ -6503,7 +7865,7 @@ export interface operations {
   post_dependency_relations_time: {
     parameters: {
       query?: {
-        /** @description Whether to use caching for the request. */
+        /** @description Whether to use server caching for the request. Setting this to false bypasses caching only when ALLOW_CACHE_BYPASS is enabled on the server (disabled by default). */
         cache?: boolean
         /** @description Whether to include debug information in responses. */
         debug?: boolean
@@ -6564,6 +7926,58 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description Configured rate limit exceeded (5/second;30/minute). */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": {
+            /**
+             * Code
+             * @description Stable Korp machine-readable error identifier.
+             */
+            code: string
+            /**
+             * Title
+             * @description Short human-readable summary of the problem type.
+             */
+            title: string
+            /**
+             * Status
+             * @description HTTP status associated with the error.
+             */
+            status: number
+            /**
+             * Detail
+             * @description Human-readable details about this occurrence of the problem.
+             */
+            detail: string
+            /**
+             * Field
+             * @description Related request field, when known.
+             * @default null
+             */
+            field: string
+            /**
+             * Errors
+             * @description Structured parameter errors supplied when request validation fails.
+             * @default null
+             */
+            errors: {
+              [key: string]: unknown
+            }[]
+            /**
+             * Traceback
+             * @description Traceback lines, included only when server-side traceback exposure and request debug mode are enabled.
+             * @default null
+             */
+            traceback: string[]
+          }
+        }
+      }
       /** @description Unexpected server error before the response started. */
       500: {
         headers: {
@@ -6599,7 +8013,7 @@ export interface operations {
         struct_attributes?: string[]
         /** @description Default context to return around each match. Use `<number> <unit>`, for example `10 word` for token context or `1 sentence` for structural context. */
         default_context?: string
-        /** @description Whether to use caching for the request. */
+        /** @description Whether to use server caching for the request. Setting this to false bypasses caching only when ALLOW_CACHE_BYPASS is enabled on the server (disabled by default). */
         cache?: boolean
         /** @description Whether to include debug information in responses. */
         debug?: boolean
@@ -6656,6 +8070,58 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description Configured rate limit exceeded (5/second;30/minute). */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": {
+            /**
+             * Code
+             * @description Stable Korp machine-readable error identifier.
+             */
+            code: string
+            /**
+             * Title
+             * @description Short human-readable summary of the problem type.
+             */
+            title: string
+            /**
+             * Status
+             * @description HTTP status associated with the error.
+             */
+            status: number
+            /**
+             * Detail
+             * @description Human-readable details about this occurrence of the problem.
+             */
+            detail: string
+            /**
+             * Field
+             * @description Related request field, when known.
+             * @default null
+             */
+            field: string
+            /**
+             * Errors
+             * @description Structured parameter errors supplied when request validation fails.
+             * @default null
+             */
+            errors: {
+              [key: string]: unknown
+            }[]
+            /**
+             * Traceback
+             * @description Traceback lines, included only when server-side traceback exposure and request debug mode are enabled.
+             * @default null
+             */
+            traceback: string[]
+          }
+        }
+      }
       /** @description Unexpected server error before the response started. */
       500: {
         headers: {
@@ -6679,7 +8145,7 @@ export interface operations {
   post_dependency_relations_sentences: {
     parameters: {
       query?: {
-        /** @description Whether to use caching for the request. */
+        /** @description Whether to use server caching for the request. Setting this to false bypasses caching only when ALLOW_CACHE_BYPASS is enabled on the server (disabled by default). */
         cache?: boolean
         /** @description Whether to include debug information in responses. */
         debug?: boolean
@@ -6740,6 +8206,58 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description Configured rate limit exceeded (5/second;30/minute). */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": {
+            /**
+             * Code
+             * @description Stable Korp machine-readable error identifier.
+             */
+            code: string
+            /**
+             * Title
+             * @description Short human-readable summary of the problem type.
+             */
+            title: string
+            /**
+             * Status
+             * @description HTTP status associated with the error.
+             */
+            status: number
+            /**
+             * Detail
+             * @description Human-readable details about this occurrence of the problem.
+             */
+            detail: string
+            /**
+             * Field
+             * @description Related request field, when known.
+             * @default null
+             */
+            field: string
+            /**
+             * Errors
+             * @description Structured parameter errors supplied when request validation fails.
+             * @default null
+             */
+            errors: {
+              [key: string]: unknown
+            }[]
+            /**
+             * Traceback
+             * @description Traceback lines, included only when server-side traceback exposure and request debug mode are enabled.
+             * @default null
+             */
+            traceback: string[]
+          }
+        }
+      }
       /** @description Unexpected server error before the response started. */
       500: {
         headers: {
@@ -6775,7 +8293,7 @@ export interface operations {
         struct_attributes?: string[]
         /** @description Default context to return around each match. Use `<number> <unit>`, for example `10 word` for token context or `1 sentence` for structural context. */
         default_context?: string
-        /** @description Whether to use caching for the request. */
+        /** @description Whether to use server caching for the request. Setting this to false bypasses caching only when ALLOW_CACHE_BYPASS is enabled on the server (disabled by default). */
         cache?: boolean
         /** @description Whether to include debug information in responses. */
         debug?: boolean
@@ -6832,6 +8350,58 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description Configured rate limit exceeded (5/second;30/minute). */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": {
+            /**
+             * Code
+             * @description Stable Korp machine-readable error identifier.
+             */
+            code: string
+            /**
+             * Title
+             * @description Short human-readable summary of the problem type.
+             */
+            title: string
+            /**
+             * Status
+             * @description HTTP status associated with the error.
+             */
+            status: number
+            /**
+             * Detail
+             * @description Human-readable details about this occurrence of the problem.
+             */
+            detail: string
+            /**
+             * Field
+             * @description Related request field, when known.
+             * @default null
+             */
+            field: string
+            /**
+             * Errors
+             * @description Structured parameter errors supplied when request validation fails.
+             * @default null
+             */
+            errors: {
+              [key: string]: unknown
+            }[]
+            /**
+             * Traceback
+             * @description Traceback lines, included only when server-side traceback exposure and request debug mode are enabled.
+             * @default null
+             */
+            traceback: string[]
+          }
+        }
+      }
       /** @description Unexpected server error before the response started. */
       500: {
         headers: {
@@ -6855,7 +8425,7 @@ export interface operations {
   post_dependency_relations_time_sentences: {
     parameters: {
       query?: {
-        /** @description Whether to use caching for the request. */
+        /** @description Whether to use server caching for the request. Setting this to false bypasses caching only when ALLOW_CACHE_BYPASS is enabled on the server (disabled by default). */
         cache?: boolean
         /** @description Whether to include debug information in responses. */
         debug?: boolean
@@ -6900,6 +8470,210 @@ export interface operations {
       }
       /** @description Access to a requested corpus was denied. */
       403: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description Request validation or preflight processing failed. */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description Configured rate limit exceeded (5/second;30/minute). */
+      429: {
+        headers: {
+          /** @description Seconds to wait before retrying. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": {
+            /**
+             * Code
+             * @description Stable Korp machine-readable error identifier.
+             */
+            code: string
+            /**
+             * Title
+             * @description Short human-readable summary of the problem type.
+             */
+            title: string
+            /**
+             * Status
+             * @description HTTP status associated with the error.
+             */
+            status: number
+            /**
+             * Detail
+             * @description Human-readable details about this occurrence of the problem.
+             */
+            detail: string
+            /**
+             * Field
+             * @description Related request field, when known.
+             * @default null
+             */
+            field: string
+            /**
+             * Errors
+             * @description Structured parameter errors supplied when request validation fails.
+             * @default null
+             */
+            errors: {
+              [key: string]: unknown
+            }[]
+            /**
+             * Traceback
+             * @description Traceback lines, included only when server-side traceback exposure and request debug mode are enabled.
+             * @default null
+             */
+            traceback: string[]
+          }
+        }
+      }
+      /** @description Unexpected server error before the response started. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description A required backend service was unavailable. */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  get_query_optimize: {
+    parameters: {
+      query: {
+        /** @description CQP query to optimize. */
+        cqp: string
+        /** @description Structural unit the optimized query should stay inside. Defaults to `sentence` when omitted. */
+        within?: string
+        /** @description Set to `true` to optimize the query as a free-order search. */
+        free_order?: boolean
+        /** @description Whether to use server caching for the request. Setting this to false bypasses caching only when ALLOW_CACHE_BYPASS is enabled on the server (disabled by default). */
+        cache?: boolean
+        /** @description Whether to include debug information in responses. */
+        debug?: boolean
+        /** @description Number of spaces to indent JSON output. */
+        indent?: number
+        /** @description Whether to return an `application/x-ndjson` event stream instead of one JSON object. Each line is a complete `progress`, `result`, `error`, `keepalive`, or `complete` event. Not every route emits progress events. */
+        stream?: boolean
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody?: never
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["OptimizeResponse"]
+          "application/x-ndjson":
+            | components["schemas"]["StreamProgressEvent"]
+            | components["schemas"]["StreamResultEvent"]
+            | components["schemas"]["StreamErrorEvent"]
+            | components["schemas"]["StreamCompleteEvent"]
+            | components["schemas"]["StreamKeepaliveEvent"]
+        }
+      }
+      /** @description Corpus Workbench rejected the query or command. */
+      400: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description Request validation or preflight processing failed. */
+      422: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description Unexpected server error before the response started. */
+      500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description A required backend service was unavailable. */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+    }
+  }
+  post_query_optimize: {
+    parameters: {
+      query?: {
+        /** @description Whether to use server caching for the request. Setting this to false bypasses caching only when ALLOW_CACHE_BYPASS is enabled on the server (disabled by default). */
+        cache?: boolean
+        /** @description Whether to include debug information in responses. */
+        debug?: boolean
+        /** @description Number of spaces to indent JSON output. */
+        indent?: number
+        /** @description Whether to return an `application/x-ndjson` event stream instead of one JSON object. Each line is a complete `progress`, `result`, `error`, `keepalive`, or `complete` event. Not every route emits progress events. */
+        stream?: boolean
+      }
+      header?: never
+      path?: never
+      cookie?: never
+    }
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["OptimizeRequest"]
+      }
+    }
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["OptimizeResponse"]
+          "application/x-ndjson":
+            | components["schemas"]["StreamProgressEvent"]
+            | components["schemas"]["StreamResultEvent"]
+            | components["schemas"]["StreamErrorEvent"]
+            | components["schemas"]["StreamCompleteEvent"]
+            | components["schemas"]["StreamKeepaliveEvent"]
+        }
+      }
+      /** @description Corpus Workbench rejected the query or command. */
+      400: {
         headers: {
           [name: string]: unknown
         }
@@ -6992,7 +8766,7 @@ export interface operations {
   get_health: {
     parameters: {
       query?: {
-        /** @description Whether to use caching for the request. */
+        /** @description Whether to use server caching for the request. Setting this to false bypasses caching only when ALLOW_CACHE_BYPASS is enabled on the server (disabled by default). */
         cache?: boolean
         /** @description Whether to include debug information in responses. */
         debug?: boolean
@@ -7045,202 +8819,10 @@ export interface operations {
       }
     }
   }
-  get_optimize: {
-    parameters: {
-      query: {
-        /** @description CQP query to optimize. */
-        cqp: string
-        /** @description Structural unit the optimized query should stay inside. Defaults to `sentence` when omitted. */
-        within?: string
-        /** @description Set to `true` to optimize the query as a free-order search. */
-        free_order?: boolean
-        /** @description Whether to use caching for the request. */
-        cache?: boolean
-        /** @description Whether to include debug information in responses. */
-        debug?: boolean
-        /** @description Number of spaces to indent JSON output. */
-        indent?: number
-        /** @description Whether to return an `application/x-ndjson` event stream instead of one JSON object. Each line is a complete `progress`, `result`, `error`, `keepalive`, or `complete` event. Not every route emits progress events. */
-        stream?: boolean
-      }
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          "application/json": components["schemas"]["OptimizeResponse"]
-          "application/x-ndjson":
-            | components["schemas"]["StreamProgressEvent"]
-            | components["schemas"]["StreamResultEvent"]
-            | components["schemas"]["StreamErrorEvent"]
-            | components["schemas"]["StreamCompleteEvent"]
-            | components["schemas"]["StreamKeepaliveEvent"]
-        }
-      }
-      /** @description Corpus Workbench rejected the query or command. */
-      400: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          "application/json": components["schemas"]["ErrorResponse"]
-        }
-      }
-      /** @description Request validation or preflight processing failed. */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          "application/json": components["schemas"]["ErrorResponse"]
-        }
-      }
-      /** @description Unexpected server error before the response started. */
-      500: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          "application/json": components["schemas"]["ErrorResponse"]
-        }
-      }
-      /** @description A required backend service was unavailable. */
-      503: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          "application/json": components["schemas"]["ErrorResponse"]
-        }
-      }
-    }
-  }
-  post_optimize: {
-    parameters: {
-      query?: {
-        /** @description Whether to use caching for the request. */
-        cache?: boolean
-        /** @description Whether to include debug information in responses. */
-        debug?: boolean
-        /** @description Number of spaces to indent JSON output. */
-        indent?: number
-        /** @description Whether to return an `application/x-ndjson` event stream instead of one JSON object. Each line is a complete `progress`, `result`, `error`, `keepalive`, or `complete` event. Not every route emits progress events. */
-        stream?: boolean
-      }
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["OptimizeRequest"]
-      }
-    }
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          "application/json": components["schemas"]["OptimizeResponse"]
-          "application/x-ndjson":
-            | components["schemas"]["StreamProgressEvent"]
-            | components["schemas"]["StreamResultEvent"]
-            | components["schemas"]["StreamErrorEvent"]
-            | components["schemas"]["StreamCompleteEvent"]
-            | components["schemas"]["StreamKeepaliveEvent"]
-        }
-      }
-      /** @description Corpus Workbench rejected the query or command. */
-      400: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          "application/json": components["schemas"]["ErrorResponse"]
-        }
-      }
-      /** @description Request validation or preflight processing failed. */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          "application/json": components["schemas"]["ErrorResponse"]
-        }
-      }
-      /** @description Unexpected server error before the response started. */
-      500: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          "application/json": components["schemas"]["ErrorResponse"]
-        }
-      }
-      /** @description A required backend service was unavailable. */
-      503: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          "application/json": components["schemas"]["ErrorResponse"]
-        }
-      }
-    }
-  }
-  get_hello: {
-    parameters: {
-      query?: {
-        /** @description Whether to use caching for the request. */
-        cache?: boolean
-        /** @description Whether to include debug information in responses. */
-        debug?: boolean
-        /** @description Number of spaces to indent JSON output. */
-        indent?: number
-        /** @description Whether to return an `application/x-ndjson` event stream instead of one JSON object. Each line is a complete `progress`, `result`, `error`, `keepalive`, or `complete` event. Not every route emits progress events. */
-        stream?: boolean
-      }
-      header?: never
-      path?: never
-      cookie?: never
-    }
-    requestBody?: never
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          "application/json": {
-            [key: string]: unknown
-          }
-        }
-      }
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown
-        }
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"]
-        }
-      }
-    }
-  }
   get_authenticate: {
     parameters: {
       query?: {
-        /** @description Whether to use caching for the request. */
+        /** @description Whether to use server caching for the request. Setting this to false bypasses caching only when ALLOW_CACHE_BYPASS is enabled on the server (disabled by default). */
         cache?: boolean
         /** @description Whether to include debug information in responses. */
         debug?: boolean
