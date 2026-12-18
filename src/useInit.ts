@@ -21,6 +21,7 @@ const initDone = ref(false)
 export default function useInit() {
   const auth = useAuth()
   const { locale } = useI18n()
+  const alterConfig = inject(injectionKeys.hook.alterConfig, undefined)
   const afterInit = inject(injectionKeys.hook.afterInit, undefined)
 
   async function init() {
@@ -32,6 +33,7 @@ export default function useInit() {
 
     // Merge into global settings
     Object.assign(settings, corpusConfig)
+    await alterConfig?.({ settings })
 
     // Create global corpusListing and corpusSelection
     const corpora = Object.values(settings.corpora)

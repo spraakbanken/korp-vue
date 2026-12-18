@@ -115,9 +115,11 @@ It immediately calls `init()` of the `useInit` composable, wherein:
 
 1. The configured **authentication module** is loaded and checks if the user is logged in
 2. **Corpus config** is fetched from the backend and merged into the global `settings` object
-3. The global **corpus listing** object is created from the corpus config
-4. **Time data** starts loading in the background
-5. The **app store** is created and its state is synced from URL parameters
+3. Hook: `alterConfig({settings})`
+4. The global **corpus listing** object is created from the corpus config
+5. **Time data** starts loading in the background
+6. The **app store** is created and its state is synced from URL parameters
+7. Hook: `afterInit({settings})`
 
 Once this is done, the animation is replaced with the main **page layout**:
 

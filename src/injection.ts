@@ -37,6 +37,8 @@ export const injectionKeys = {
   hook: {
     /** Runs awaited in the end of the app initialization procedure */
     afterInit: Symbol() as InjectionKey<(vars: { settings: Config }) => Promise<void>>,
+    /** Runs awaited after loading corpus config and merging it to instance config */
+    alterConfig: Symbol() as InjectionKey<(vars: { settings: Config }) => Promise<void>>,
     statisticsPostprocess: Symbol() as InjectionKey<StatisticsPostprocessor>,
   },
   search: {
